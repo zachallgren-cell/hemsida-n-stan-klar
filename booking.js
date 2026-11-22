@@ -14,6 +14,12 @@
   const MONTH_NAMES = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
   const DRAFT_KEY = 'bergaBookingDraft';
   const CONFIRMATION_KEY = 'bergaBookingConfirmation';
+  const inquiryId = new URL(window.location.href).searchParams.get('inquiry');
+  let activeInquiry = null;
+  try {
+    const stored = JSON.parse(sessionStorage.getItem('bergaInquiryBooking') || 'null');
+    if (inquiryId && stored?.inquiry?.id === inquiryId && stored.token) activeInquiry = stored;
+  } catch { /* A missing session must never create an unlinked booking. */ }
   const REBOOK_KEY = 'bergaRebookPrefill';
   const INVITATION_SESSION_KEY = 'bergaBookingInvitationToken';
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
@@ -605,7 +611,7 @@
   }
 
   function isDateSelectable(date) {
-    if (REGULAR_BOOKING_SEASON_CLOSED && !activeInvitation) return false;
+    if (REGULAR_BOOKING_SEASON_CLOSED && !activeInvitation && !activeInquiry) return false;
     if (activeInvitation?.date === date) {
       return calendarReady && date >= todayString && date <= lastBookableString && !getBlockedDate(date);
     }
@@ -659,7 +665,7 @@
   }
 
   function updateSelectedDateBox() {
-    if (REGULAR_BOOKING_SEASON_CLOSED && !activeInvitation) {
+    if (REGULAR_BOOKING_SEASON_CLOSED && !activeInvitation && !activeInquiry) {
       selectedDateBox.textContent = SEASON_FULLY_BOOKED_MESSAGE;
     } else if (!calendarReady) {
       selectedDateBox.textContent = 'Tillgängligheten måste kontrolleras innan du kan välja en tid.';
@@ -824,7 +830,7 @@
   }
 
   async function fetchAvailability() {
-    if (REGULAR_BOOKING_SEASON_CLOSED && !activeInvitation) {
+    if (REGULAR_BOOKING_SEASON_CLOSED && !activeInvitation && !activeInquiry) {
       calendarReady = false;
       selectedDate = '';
       selectedTime = '';
@@ -1181,7 +1187,7 @@
     const shouldTrack = options.track !== false;
     clearDateTimeError();
     let message = '';
-    if (REGULAR_BOOKING_SEASON_CLOSED && !activeInvitation) message = SEASON_FULLY_BOOKED_MESSAGE;
+    if (REGULAR_BOOKING_SEASON_CLOSED && !activeInvitation && !activeInquiry) message = SEASON_FULLY_BOOKED_MESSAGE;
     else if (!calendarReady) message = 'Vänta tills kalendern har laddats eller försök igen.';
     else if (!selectedDate) message = 'Välj en ledig dag i kalendern.';
     else if (!isDateSelectable(selectedDate)) message = 'Den valda dagen är inte längre ledig. Välj en annan dag.';
@@ -1618,6 +1624,7 @@
       recurrenceWeeks: booking.recurrenceWeeks || null,
       rebookedFromBookingId: booking.rebookedFromBookingId || null,
       invitationToken: booking.invitationToken || null,
+      inquiryToken: activeInquiry?.token || null,
       utmSource: booking.attribution.utmSource || null,
       utmMedium: booking.attribution.utmMedium || null,
       utmCampaign: booking.attribution.utmCampaign || null,
@@ -1805,10 +1812,16 @@
 
     try {
       const createdBooking = await createBooking(booking);
+      if (createdBooking.alreadyBooked) {
+        safelyRemoveSession('bergaInquiryBooking');
+        window.location.href = 'admin.html';
+        return;
+      }
       saveConfirmationSummary(createdBooking, booking, estimate, discountedPrice);
       safelyRemoveSession(DRAFT_KEY);
       safelyRemoveSession(REBOOK_KEY);
       safelyRemoveSession(INVITATION_SESSION_KEY);
+      safelyRemoveSession('bergaInquiryBooking');
       invitationToken = '';
       trackEvent('booking_step_complete', { step: 4, total_steps: 4 });
       trackEvent('booking_step_4_complete');
@@ -1962,8 +1975,16 @@
   });
 
   async function initializeBooking() {
-    const hasInvitation = await loadBookingInvitation();
-    if (!hasInvitation) {
+    if (inquiryId && !activeInquiry) {
+      regularBookingExperience.hidden = true;
+      paxExperience.hidden = true;
+      const notice = document.createElement('p');
+      notice.textContent = 'Förfrågan kunde inte öppnas. Gå tillbaka till admin och välj Skapa bokning igen.';
+      form.parentElement.prepend(notice);
+      return;
+    }
+    const hasInvitation = activeInquiry ? false : await loadBookingInvitation();
+    if (!hasInvitation && !activeInquiry) {
       regularBookingExperience.hidden = true;
       paxExperience.hidden = false;
       if (invitationLoadError) {
@@ -1975,6 +1996,29 @@
     }
     regularBookingExperience.hidden = false;
     paxExperience.hidden = true;
+    if (activeInquiry) {
+      const inquiry = activeInquiry.inquiry;
+      document.title = 'Boka från förfrågan | Berga Fönsterputs';
+      regularBookingExperience.setAttribute('aria-label','Bokning från förfrågan');
+      const paxBenefits = document.querySelector('.booking-trust-list');
+      if (paxBenefits) paxBenefits.style.display = 'none';
+      byId('bookingTitle').textContent = 'Boka från förfrågan';
+      byId('bookingEyebrow').textContent = 'Admin · Förfrågan';
+      byId('bookingIntroCopy').textContent = 'Välj tid och komplettera kundens bokningsuppgifter.';
+      seasonBookingNotice.style.display = 'none';
+      invitationBookingNotice.style.display = 'none';
+      byId('name').value = inquiry.name || '';
+      byId('email').value = inquiry.email || '';
+      byId('phone').value = inquiry.phone || '';
+      const banner = document.createElement('p');
+      banner.textContent = 'Bokning från förfrågan. Ärendet blir Bokad när bokningen sparas. ';
+      const back = document.createElement('a');
+      back.href = 'admin.html'; back.textContent = 'Avbryt och återgå till admin';
+      back.addEventListener('click', event => {
+        if (window.opener && !window.opener.closed) {event.preventDefault();window.opener.focus();window.close();}
+      });
+      banner.append(back); regularBookingExperience.prepend(banner);
+    }
     formStartedAtInput.value = String(Date.now());
     updateApartmentWindowOpeningFields();
     updateBoatFields();

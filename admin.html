@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="admin-price-calculator.css?v=20260925">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-l1jGQ+defMcgi5gsxbq6MkUxxXrjNoJo6/vhYoYt/lY='; connect-src 'self' https://xeyippgcoqfskcmqzazx.supabase.co wss://xeyippgcoqfskcmqzazx.supabase.co; img-src 'self' data: blob:; media-src 'self' https://xeyippgcoqfskcmqzazx.supabase.co; frame-src 'self' about: https://www.youtube-nocookie.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YNoaJGqWnHg7WTEyxulfULeco1rm4Q/Je26tHtVodw0='; connect-src 'self' https://xeyippgcoqfskcmqzazx.supabase.co wss://xeyippgcoqfskcmqzazx.supabase.co; img-src 'self' data: blob:; media-src 'self' https://xeyippgcoqfskcmqzazx.supabase.co; frame-src 'self' about: https://www.youtube-nocookie.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
   <link rel="shortcut icon" href="/favicon-48.png" />
@@ -878,6 +878,7 @@
   <link rel="stylesheet" href="jobba-hos-oss.css">
   <link rel="stylesheet" href="admin-applications.css?v=20261027-interviews">
   <link rel="stylesheet" href="admin-v2.css?v=20261022-cleanup">
+  <link rel="stylesheet" href="admin-inquiries.css?v=20261121">
 </head>
 <body>
   <a class="admin-skip-link" href="#main-content">Hoppa till admininnehållet</a>
@@ -899,6 +900,7 @@
           </div>
           <div class="admin-nav-group" role="group" aria-labelledby="adminNavGroup1">
             <p class="admin-nav-label" id="adminNavGroup1">Kunder och försäljning</p>
+            <button type="button" class="admin-tab" data-admin-view="inquiries"><span aria-hidden="true">↗</span>Förfrågningar</button>
             <button type="button" class="admin-tab" data-admin-view="customers"><span aria-hidden="true">◎</span>Kunder</button>
             <button type="button" class="admin-tab" data-admin-view="springPax"><span aria-hidden="true">☘</span>Vårpaxningar</button>
             <button type="button" class="admin-tab" data-admin-view="invitations"><span aria-hidden="true">✉</span>Bjud in kund</button>
@@ -1112,6 +1114,7 @@
         </div>
       </section>
 
+      <section class="admin-view hidden" id="inquiriesPanel"></section>
       <section class="admin-view hidden" id="customersPanel">
         <header class="view-heading"><div><p class="eyebrow">CRM</p><h1>Kunder</h1><p>En kompakt kundöversikt härledd från befintliga bokningar.</p></div><a class="button button-primary" href="bokning.html">+ Ny kundbokning</a></header>
         <div class="surface">
@@ -1488,6 +1491,7 @@
   <script src="admin-workforce.js?v=20260903"></script>
   <script src="admin-price-calculator.js?v=20260925"></script>
   <script type="module">
+    import { initInquiries } from './admin-inquiries.js?v=20261121';
     import './admin-applications.js?v=20261027-interviews';
     import { initHandbook } from './handbook.mjs?v=20261020';
     const { createClient } = window.supabase;
@@ -1661,6 +1665,7 @@
       endpoint: STAFF_OPERATIONS_URL,
       anonKey: SUPABASE_ANON_KEY
     }) || null;
+    const inquiriesController = initInquiries({supabase,root:document.getElementById('inquiriesPanel'),openBooking:async id=>{await fetchBookings();openBookingDrawer(id);},getBookingCustomers:()=>getCustomers().map(c=>c.booking)});
     const applicationsController = window.bergaAdminApplications.init({ supabase });
     const handbookPanel = document.getElementById('handbookPanel');
     const handbookController = initHandbook({root:handbookPanel,client:supabase,embedded:true});
@@ -1758,6 +1763,7 @@
       handbookController.load(activeAdminView);
       document.getElementById('applicationsPanel').classList.toggle('hidden', activeAdminView !== 'applications');
       void applicationsController?.load(activeAdminView);
+      inquiriesController.load(activeAdminView);
       const showOverview = activeAdminView === 'overview';
       const showCalendar = activeAdminView === 'calendar';
       const showWorkforce = activeAdminView === 'workforce';
@@ -4163,6 +4169,7 @@
       workspaceToolbar.classList.toggle('hidden', !isMfaVerified || mustSetPassword);
       workforceController?.setAuthorized(isMfaVerified && !mustSetPassword);
       applicationsController?.setAuthorized(isMfaVerified && !mustSetPassword);
+      inquiriesController.setAuthorized(isMfaVerified && !mustSetPassword);
       handbookController.setAuthorized(isMfaVerified && !mustSetPassword);
 
       if (!isMfaVerified || mustSetPassword) {
