@@ -23,6 +23,9 @@ type ManagePayload = {
 };
 
 type BookingRow = {
+  capacity_mode?: string | null;
+  capacity_second_date?: string | null;
+  capacity_estimate?: {blockMinutes?:number;model?:{end?:number}} | null;
   id: string | number;
   customer_name?: string | null;
   email?: string | null;
@@ -309,6 +312,9 @@ const BOOKING_COLUMNS = [
   'coordinates',
   'booking_date',
   'booking_time',
+  'capacity_mode',
+  'capacity_second_date',
+  'capacity_estimate',
   'price',
   'status',
   'rut_choice',
@@ -407,6 +413,10 @@ function publicBooking(row: BookingRow) {
     seaMiles: limitedText(row.sea_miles, 30),
     coordinates: limitedText(row.coordinates, 120),
     bookingDate: limitedText(row.booking_date, 10),
+    capacityMode: row.capacity_mode || null,
+    secondDate: limitedText(row.capacity_second_date,10) || null,
+    blockMinutes: row.capacity_estimate?.blockMinutes || null,
+    workEnd: row.capacity_estimate?.model?.end || null,
     bookingTime: limitedText(row.booking_time, 5),
     price: limitedText(row.price, 40),
     status,
@@ -427,7 +437,7 @@ function publicBooking(row: BookingRow) {
       canConfirm: status === 'awaiting_confirmation'
         && Number.isFinite(confirmationExpiry)
         && confirmationExpiry > Date.now(),
-      canReschedule: status === 'pending' || status === 'confirmed',
+      canReschedule: row.capacity_mode !== 'two_days' && (status === 'pending' || status === 'confirmed'),
       canCancel: ['awaiting_confirmation', 'pending', 'confirmed'].includes(status),
       canSetRecurrence: ['pending', 'confirmed', 'completed'].includes(status),
       canDownloadCalendar: ['pending', 'confirmed', 'completed', 'cancelled'].includes(status),
@@ -586,12 +596,14 @@ function foldIcsLine(line: string) {
 function createCalendar(row: BookingRow, kind: 'confirmed' | 'rescheduled' | 'cancelled', contactEmail: string) {
   const date = limitedText(row.booking_date, 10);
   const time = limitedText(row.booking_time, 5);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !BOOKABLE_TIMES.has(time)) return '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(row.capacity_mode ? /^([01]\d|2[0-3]):(00|30)$/.test(time) : BOOKABLE_TIMES.has(time))) return '';
 
   const compactDate = date.replaceAll('-', '');
   const hour = Number(time.slice(0, 2));
-  const startTime = `${String(hour).padStart(2, '0')}0000`;
-  const endTime = `${String(hour + 1).padStart(2, '0')}0000`;
+  const startMinutes=hour*60+Number(time.slice(3,5));
+  const finish=row.capacity_mode==='day'||row.capacity_mode==='two_days'?Number(row.capacity_estimate?.model?.end||1080):startMinutes+Number(row.capacity_estimate?.blockMinutes||60);
+  const startTime = time.replace(':','')+'00';
+  const endTime = `${String(Math.floor(finish/60)).padStart(2,'0')}${String(finish%60).padStart(2,'0')}00`;
   const cancelled = kind === 'cancelled';
   const eventTimestamp = kind === 'cancelled'
     ? row.cancelled_at
@@ -620,6 +632,10 @@ function createCalendar(row: BookingRow, kind: 'confirmed' | 'rescheduled' | 'ca
     'END:VEVENT',
     'END:VCALENDAR'
   ];
+  if(row.capacity_second_date && /^\d{4}-\d{2}-\d{2}$/.test(row.capacity_second_date)){
+    const event=lines.slice(lines.indexOf('BEGIN:VEVENT'),lines.indexOf('END:VEVENT')+1).map(line=>line.startsWith('UID:')?line.replace('@','-day2@'):line.replace(compactDate+'T',row.capacity_second_date!.replaceAll('-','')+'T'));
+    lines.splice(lines.length-1,0,...event);
+  }
   return `${lines.map(foldIcsLine).join('\r\n')}\r\n`;
 }
 
@@ -632,7 +648,7 @@ function utf8Base64(value: string) {
 
 function bookingDetailRows(row: BookingRow) {
   const rows = [
-    ['Datum', formatDate(row.booking_date)],
+    ['Datum', formatDate(row.booking_date)+(row.capacity_second_date?' och '+formatDate(row.capacity_second_date):'')],
     ['Tid', limitedText(row.booking_time, 5)],
     ['Adress', limitedText(row.address, 300)],
     ['Tjänst', limitedText(row.service_scope, 100)],
@@ -979,6 +995,8 @@ Deno.serve(async (req) => {
         }
       });
     }
+
+    if(payload.action==='reschedule' && before.capacity_mode==='two_days')return jsonResponse({error:'Kontakta oss för att boka om båda dagarna tillsammans.'},409);
 
     if (payload.action === 'reschedule'
       && limitedText(before.booking_date, 10) === payload.newDate

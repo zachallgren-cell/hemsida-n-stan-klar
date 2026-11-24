@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin | Berga Fönsterputs</title>
   <link rel="stylesheet" href="admin-analytics.css?v=20260721">
+  <link rel="stylesheet" href="work-order.css?v=20261026">
   <link rel="stylesheet" href="admin-workforce.css?v=20260903">
   <link rel="stylesheet" href="handbook.css?v=20261020">
   <link rel="stylesheet" href="admin-price-calculator.css?v=20260925">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YNoaJGqWnHg7WTEyxulfULeco1rm4Q/Je26tHtVodw0='; connect-src 'self' https://xeyippgcoqfskcmqzazx.supabase.co wss://xeyippgcoqfskcmqzazx.supabase.co; img-src 'self' data: blob:; media-src 'self' https://xeyippgcoqfskcmqzazx.supabase.co; frame-src 'self' about: https://www.youtube-nocookie.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1+Ivh1JIz0lRDkmq/2s/ahxlDvv8kohr9jMAfNrtdeQ='; connect-src 'self' https://xeyippgcoqfskcmqzazx.supabase.co wss://xeyippgcoqfskcmqzazx.supabase.co; img-src 'self' data: blob: https://xeyippgcoqfskcmqzazx.supabase.co; media-src 'self' https://xeyippgcoqfskcmqzazx.supabase.co; frame-src 'self' about: https://www.youtube-nocookie.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
   <link rel="shortcut icon" href="/favicon-48.png" />
@@ -878,7 +879,9 @@
   <link rel="stylesheet" href="jobba-hos-oss.css">
   <link rel="stylesheet" href="admin-applications.css?v=20261027-interviews">
   <link rel="stylesheet" href="admin-v2.css?v=20261022-cleanup">
+  <link rel="stylesheet" href="marketing.css?v=20261102">
   <link rel="stylesheet" href="admin-inquiries.css?v=20261121">
+  <link rel="stylesheet" href="capacity.css?v=20261122">
 </head>
 <body>
   <a class="admin-skip-link" href="#main-content">Hoppa till admininnehållet</a>
@@ -900,6 +903,7 @@
           </div>
           <div class="admin-nav-group" role="group" aria-labelledby="adminNavGroup1">
             <p class="admin-nav-label" id="adminNavGroup1">Kunder och försäljning</p>
+            <button type="button" class="admin-tab" data-admin-view="capacity"><span aria-hidden="true">◷</span>Tidsmodell</button>
             <button type="button" class="admin-tab" data-admin-view="inquiries"><span aria-hidden="true">↗</span>Förfrågningar</button>
             <button type="button" class="admin-tab" data-admin-view="customers"><span aria-hidden="true">◎</span>Kunder</button>
             <button type="button" class="admin-tab" data-admin-view="springPax"><span aria-hidden="true">☘</span>Vårpaxningar</button>
@@ -1115,6 +1119,7 @@
       </section>
 
       <section class="admin-view hidden" id="inquiriesPanel"></section>
+      <section class="admin-view hidden" id="capacityPanel"></section>
       <section class="admin-view hidden" id="customersPanel">
         <header class="view-heading"><div><p class="eyebrow">CRM</p><h1>Kunder</h1><p>En kompakt kundöversikt härledd från befintliga bokningar.</p></div><a class="button button-primary" href="bokning.html">+ Ny kundbokning</a></header>
         <div class="surface">
@@ -1429,6 +1434,7 @@
             <label>Status <select id="bookingStatusFilter"><option value="all">Alla statusar</option><option value="awaiting_confirmation">Väntar på kund</option><option value="pending">Ny</option><option value="confirmed">Bekräftad</option><option value="completed">Utförd</option><option value="cancelled">Avbokad</option></select></label>
             <label>Sortera <select id="bookingSort"><option value="date-asc">Datum, stigande</option><option value="date-desc">Datum, fallande</option><option value="created-desc">Senast skapad</option></select></label>
           </div>
+          <div data-work-order-queue></div>
           <div class="bookings-list data-table-wrap" id="bookingsList"></div>
         </div>
       </section>
@@ -1471,6 +1477,7 @@
           <section class="analytics-card"><h3>Enheter</h3><div id="analyticsDevices"></div></section>
         </div>
         <section class="analytics-card"><h3>Viktigaste beteendesignaler</h3><div class="analytics-issues" id="analyticsIssues"></div></section>
+        <section class="analytics-card" data-marketing-panel></section>
         <section class="analytics-card analytics-limitations"><h3>API-begränsningar</h3><ul id="analyticsLimitations"></ul></section>
       </section>
     </section>
@@ -1487,10 +1494,14 @@
 
 <dialog id="applicationDialog" class="recruitment-dialog" aria-labelledby="applicationDetailTitle"><div id="applicationDetail"></div></dialog>
   <script src="vendor/supabase-js-2.110.1.umd.min.js" integrity="sha384-baNpjjkY1KK3WRj5l8Fkp2P/pd/wQ4dXsejAvxqNeBEugKB7WLjHXreLejokZekT" crossorigin="anonymous"></script>
+  <script src="marketing-admin.js?v=20261102"></script>
   <script src="admin-analytics.js?v=20260721"></script>
-  <script src="admin-workforce.js?v=20260903"></script>
+  <script src="work-order.js?v=20261026"></script>
+  <script src="admin-workforce.js?v=20261024"></script>
   <script src="admin-price-calculator.js?v=20260925"></script>
+  <script src="capacity-groups.js?v=20261122"></script>
   <script type="module">
+    import { initCapacity } from './admin-capacity.js?v=20261122';
     import { initInquiries } from './admin-inquiries.js?v=20261121';
     import './admin-applications.js?v=20261027-interviews';
     import { initHandbook } from './handbook.mjs?v=20261020';
@@ -1655,6 +1666,7 @@
     let activeCalendarView = 'week';
     let calendarAnchor = new Date();
     let lastDrawerTrigger = null;
+    window.bergaMarketingAdmin.init({supabase});
     const analyticsController = window.bergaAdminAnalytics?.init?.({
       supabase,
       endpoint: CLARITY_ANALYTICS_URL,
@@ -1665,6 +1677,8 @@
       endpoint: STAFF_OPERATIONS_URL,
       anonKey: SUPABASE_ANON_KEY
     }) || null;
+    const capacityPanel = document.getElementById('capacityPanel');
+    const capacityController = initCapacity({supabase,root:capacityPanel});
     const inquiriesController = initInquiries({supabase,root:document.getElementById('inquiriesPanel'),openBooking:async id=>{await fetchBookings();openBookingDrawer(id);},getBookingCustomers:()=>getCustomers().map(c=>c.booking)});
     const applicationsController = window.bergaAdminApplications.init({ supabase });
     const handbookPanel = document.getElementById('handbookPanel');
@@ -1758,12 +1772,14 @@
       springPaxMessage.className = `status-message ${type}`.trim();
     }
 
+
     function renderAdminView() {
       handbookPanel.classList.toggle('hidden', activeAdminView !== 'handbook');
       handbookController.load(activeAdminView);
       document.getElementById('applicationsPanel').classList.toggle('hidden', activeAdminView !== 'applications');
       void applicationsController?.load(activeAdminView);
       inquiriesController.load(activeAdminView);
+      capacityController.load(activeAdminView);
       const showOverview = activeAdminView === 'overview';
       const showCalendar = activeAdminView === 'calendar';
       const showWorkforce = activeAdminView === 'workforce';
@@ -2253,6 +2269,7 @@
 
             <div class="booking-grid">
               <div class="detail"><strong>Datum</strong><span>${escapeHtml(formatDate(booking.booking_date))}</span></div>
+              ${booking.capacity_estimate ? `<div class="detail"><strong>Kapacitet</strong><span>${escapeHtml(booking.capacity_mode)} · ${booking.capacity_estimate.blockMinutes} min + ${booking.capacity_estimate.buffer} min buffert${booking.capacity_second_date?' · Andra dagen '+escapeHtml(booking.capacity_second_date):''}</span></div>` : ''}
               <div class="detail"><strong>Tid</strong><span>${escapeHtml(booking.booking_time || 'Ej valt')}</span></div>
               <div class="detail"><strong>Adress</strong><span>${escapeHtml(booking.address || 'Ej angiven')}</span></div>
               <div class="detail"><strong>Postnummer</strong><span>${escapeHtml(booking.postal_code || 'Ej angivet')}</span></div>
@@ -2418,10 +2435,10 @@
             <div><h3>${escapeHtml(booking.customer_name || 'Namn saknas')}</h3><div class="booking-meta">${escapeHtml(formatDate(booking.booking_date))} · ${escapeHtml(booking.booking_time || 'Tid ej vald')}<br>${escapeHtml(booking.address || 'Adress saknas')}</div></div>
             <div class="badge-row"><span class="badge ${getBadgeClass(booking.status)}">${escapeHtml(formatBookingStatus(booking.status))}</span><span class="badge ${getBadgeClass(booking.payment_status)}">${escapeHtml(formatPaymentStatus(booking.payment_status))}</span>${usesRut ? `<span class="badge pending">RUT: ${escapeHtml(rutWorkflowStatus)}</span>` : ''}</div>
           </div>
-          <nav class="drawer-tabs" aria-label="Bokningsdetaljer"><button type="button" class="is-active" data-drawer-target="overview">Översikt</button><button type="button" data-drawer-target="customer">Kund</button><button type="button" data-drawer-target="job">Jobbuppgifter</button><button type="button" data-drawer-target="payment">Betalning och Swish</button>${usesRut ? '<button type="button" data-drawer-target="rut">RUT</button>' : ''}<button type="button" data-drawer-target="communication">Kommunikation</button><button type="button" data-drawer-target="history">Historik</button></nav>
+          <nav class="drawer-tabs" aria-label="Bokningsdetaljer"><button type="button" class="is-active" data-drawer-target="overview">Översikt</button><button type="button" data-drawer-target="customer">Kund</button><button type="button" data-drawer-target="job">Jobbuppgifter</button><button type="button" data-drawer-target="workOrder">Arbetsorder</button><button type="button" data-drawer-target="payment">Betalning och Swish</button>${usesRut ? '<button type="button" data-drawer-target="rut">RUT</button>' : ''}<button type="button" data-drawer-target="communication">Kommunikation</button><button type="button" data-drawer-target="history">Historik</button></nav>
 
           <section class="drawer-section" data-drawer-section="overview"><h4>Översikt</h4><div class="booking-grid">
-            <div class="detail"><strong>Datum och tid</strong><span>${escapeHtml(formatDate(booking.booking_date))} · ${escapeHtml(booking.booking_time || 'Ej valt')}</span></div>
+            <div class="detail"><strong>Datum och tid</strong><span>${escapeHtml(formatDate(booking.booking_date))}${booking.capacity_second_date ? ' och '+escapeHtml(formatDate(booking.capacity_second_date)) : ''} · ${escapeHtml(booking.booking_time || 'Ej valt')}</span></div>
             <div class="detail"><strong>Nästa åtgärd</strong><span>${escapeHtml(nextAction.label)}</span></div>
             <div class="detail"><strong>Tjänst</strong><span>${escapeHtml(getBookingService(booking))}</span></div>
             <div class="detail"><strong>Pris för kund</strong><span>${escapeHtml(priceParts.isQuote ? 'Enligt offert' : formatMoney(priceParts.customerToPay))}</span></div>
@@ -2436,12 +2453,15 @@
             <div class="detail"><strong>Intern information</strong><span>${escapeHtml(booking.internal_note || booking.message || 'Ingen anteckning')}</span></div>
           </div></section>
 
+          <section class="drawer-section" data-marketing-booking></section>
           <section class="drawer-section" data-drawer-section="job"><h4>Jobbuppgifter</h4><div class="booking-grid">
             <div class="detail"><strong>Paket</strong><span>${escapeHtml(packageParts.join(' · ') || 'Ej angivet')}</span></div>
             <div class="detail"><strong>Övrig information</strong><span>${escapeHtml(booking.message || 'Ingen extra information')}</span></div>
             <div class="detail"><strong>Mejlbekräftelse</strong><span>${escapeHtml(booking.email_confirmed_at ? `Bekräftad ${formatDateTime(booking.email_confirmed_at)}` : 'Inte bekräftad')}</span></div>
             <div class="detail"><strong>Arbete utfört</strong><span>${escapeHtml(formatDateTime(booking.completed_at, 'Inte markerat'))}</span></div>
           </div></section>
+
+          <section class="drawer-section" data-drawer-section="workOrder" data-work-order></section>
 
           <section class="drawer-section" data-drawer-section="payment"><h4>Betalning och Swish</h4><div class="booking-grid">
             <div class="detail"><strong>Swish Företag</strong><span>${SWISH_NUMBER_DISPLAY} · ${SWISH_RECIPIENT_NAME}</span></div>
@@ -2481,6 +2501,12 @@
         </article>`;
     }
 
+    function refreshWorkOrderQueue() {
+      return window.bergaWorkOrder.queue({element:document.querySelector('[data-work-order-queue]'),client:supabase,open:openBookingDrawer});
+    }
+    function mountWorkOrder(booking) {
+      void window.bergaWorkOrder.mount({element:bookingDrawerBody.querySelector('[data-work-order]'),client:supabase,bookingId:String(booking.id),endpoint:SUPABASE_URL+'/functions/v1/work-order-photos',anonKey:SUPABASE_ANON_KEY,onSaved:refreshWorkOrderQueue});
+    }
     function openBookingDrawer(id, trigger = null) {
       const booking = currentBookings.find((item) => String(item.id) === String(id));
       if (!booking) return;
@@ -2488,6 +2514,8 @@
       hideAllRutNumbers();
       bookingDrawerTitle.textContent = booking.customer_name || 'Bokning';
       bookingDrawerBody.innerHTML = buildBookingDetail(booking);
+      void window.bergaMarketingAdmin.mountBooking({element:bookingDrawerBody.querySelector('[data-marketing-booking]'),booking});
+      mountWorkOrder(booking);
       bookingDrawer.classList.remove('hidden');
       bookingDrawerBackdrop.classList.remove('hidden');
       bookingDrawer.setAttribute('aria-hidden', 'false');
@@ -2496,6 +2524,7 @@
     }
 
     function closeBookingDrawer() {
+      window.bergaWorkOrder.clear();
       hideAllRutNumbers();
       bookingDrawer.classList.add('hidden');
       bookingDrawerBackdrop.classList.add('hidden');
@@ -2680,7 +2709,7 @@
     function renderCalendar() {
       const statusFilter = calendarStatusFilter.value;
       const jobFilter = calendarJobFilter.value;
-      const original = currentBookings;
+      const original = currentBookings.flatMap(booking=>booking.capacity_second_date?[booking,{...booking,booking_date:booking.capacity_second_date,capacity_day_two:true}]:[booking]);
       const filtered = original.filter((booking) => (statusFilter === 'all' || String(booking.status || '') === statusFilter) && (jobFilter === 'all' || (jobFilter === 'rut' ? isRutBooking(booking) : !isRutBooking(booking))));
       if (activeCalendarView === 'month') { renderCalendarMonth(filtered); return; }
       const weekStart = startOfWeek(calendarAnchor);
@@ -2694,7 +2723,7 @@
       calendarGrid.innerHTML = `<div class="calendar-week" style="grid-template-columns:${columns}"><div class="calendar-corner"></div>${days.map((date) => { const value = dateToString(date); return `<div class="calendar-day-head ${value === stockholmToday() ? 'is-today' : ''}"><span>${date.toLocaleDateString('sv-SE', { weekday: 'short' })}</span><strong>${date.getDate()}</strong></div>`; }).join('')}${hours.map((hour) => `<div class="calendar-time">${String(hour).padStart(2, '0')}:00</div>${dateStrings.map((dateString) => {
         const events = filtered.filter((booking) => booking.booking_date === dateString && Math.max(8, Math.min(18, new Date(bookingTimestamp(booking)).getHours())) === hour);
         const blocked = currentBlockedDates.find((item) => item.blocked_date === dateString);
-        return `<div class="calendar-slot" data-calendar-date="${dateString}" data-calendar-hour="${hour}">${blocked && hour === 8 ? `<span class="calendar-block">Spärrat · ${escapeHtml(blocked.reason || '')}</span>` : ''}${events.map((booking) => `<button type="button" class="calendar-event ${booking.completed_at ? 'is-completed' : ''} ${String(booking.status || '') === 'cancelled' ? 'is-cancelled' : ''}" data-open-booking="${escapeHtml(booking.id)}"><strong>${escapeHtml(booking.booking_time || `${hour}:00`)} · ${escapeHtml(booking.customer_name || 'Kund')}</strong><span>${escapeHtml(booking.address || formatBookingStatus(booking.status))}</span></button>`).join('')}</div>`;
+        return `<div class="calendar-slot" data-calendar-date="${dateString}" data-calendar-hour="${hour}">${blocked && hour === 8 ? `<span class="calendar-block">Spärrat · ${escapeHtml(blocked.reason || '')}</span>` : ''}${events.map((booking) => `<button type="button" class="calendar-event ${booking.completed_at ? 'is-completed' : ''} ${String(booking.status || '') === 'cancelled' ? 'is-cancelled' : ''}" data-open-booking="${escapeHtml(booking.id)}"><strong>${escapeHtml(booking.booking_time || `${hour}:00`)} · ${escapeHtml(booking.customer_name || 'Kund')}</strong><span>${escapeHtml(booking.address || formatBookingStatus(booking.status))}${booking.capacity_mode ? ' · '+(booking.capacity_mode==='block'?booking.capacity_estimate?.blockMinutes+' min + buffert':booking.capacity_day_two?'Heldag 2 av 2':'Heldag') : ''}</span></button>`).join('')}</div>`;
       }).join('')}`).join('')}</div>`;
     }
 
@@ -3091,11 +3120,14 @@
 
       renderBookings(data || []);
       workforceController?.setBookings(data || []);
+      void refreshWorkOrderQueue();
       if (openBookingId && !bookingDrawer.classList.contains('hidden')) {
         const updatedBooking = currentBookings.find((booking) => String(booking.id) === String(openBookingId));
         if (updatedBooking) {
           bookingDrawerTitle.textContent = updatedBooking.customer_name || 'Bokning';
           bookingDrawerBody.innerHTML = buildBookingDetail(updatedBooking);
+          void window.bergaMarketingAdmin.mountBooking({element:bookingDrawerBody.querySelector('[data-marketing-booking]'),booking:updatedBooking});
+          mountWorkOrder(updatedBooking);
         } else {
           closeBookingDrawer();
         }
@@ -4170,10 +4202,11 @@
       workforceController?.setAuthorized(isMfaVerified && !mustSetPassword);
       applicationsController?.setAuthorized(isMfaVerified && !mustSetPassword);
       inquiriesController.setAuthorized(isMfaVerified && !mustSetPassword);
+      capacityController.setAuthorized(isMfaVerified && !mustSetPassword);
       handbookController.setAuthorized(isMfaVerified && !mustSetPassword);
 
       if (!isMfaVerified || mustSetPassword) {
-        [handbookPanel, overviewPanel, calendarPanel, workforcePanel, staffPanel, checklistsPanel, staffFinancePanel, bookingsPanel, customersPanel, followUpPanel, paymentsPanel, priceCalculatorPanel, blockedDatesPanel, discountCodesPanel, springPaxPanel, invitationsPanel, analyticsPanel]
+        [capacityPanel, handbookPanel, overviewPanel, calendarPanel, workforcePanel, staffPanel, checklistsPanel, staffFinancePanel, bookingsPanel, customersPanel, followUpPanel, paymentsPanel, priceCalculatorPanel, blockedDatesPanel, discountCodesPanel, springPaxPanel, invitationsPanel, analyticsPanel]
           .forEach((panel) => panel.classList.add('hidden'));
         closeBookingDrawer();
       }

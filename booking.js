@@ -39,6 +39,7 @@
   const ISLAND_START_PRICE = 799;
   const ISLAND_PRICE_PER_SEA_MILE = 125;
 
+  let capacity = null;
   const form = document.getElementById('bookingForm');
   if (!form) return;
 
@@ -200,6 +201,7 @@
   }
 
   function getBookableTimes(dateString) {
+    if (capacity?.enabled) return capacity.times(dateString);
     if (activeInvitation?.date === dateString) return BOOKABLE_TIMES;
     if (isDateWithinInvitationWindow(dateString) && isWeekendDate(dateString)) return BOOKABLE_TIMES;
     return isWeekendDate(dateString) ? BOOKABLE_TIMES : [];
@@ -454,6 +456,8 @@
       postalCode: byId('postalCode').value,
       location: byId('location').value,
       recurrenceWeeks: byId('recurrenceWeeks').value,
+      customerSourceAnswer: byId('customerSourceAnswer')?.value || null,
+      customerPractical: practicalAnswers(),
       message: byId('message').value,
       consentAccepted: byId('consent').checked,
       rebookedFromBookingId
@@ -492,6 +496,8 @@
     setInputValue('location', draft.location, 240);
     setSelectValue('recurrenceWeeks', draft.recurrenceWeeks);
     setInputValue('message', draft.message, 2000);
+    setSelectValue('customerSourceAnswer', draft.customerSourceAnswer);
+    Object.entries(draft.customerPractical || {}).forEach(([key,value]) => { if (byId(key)) byId(key).value=value; });
     byId('consent').checked = Boolean(draft.consentAccepted);
     const sourceId = String(draft.rebookedFromBookingId || '');
     rebookedFromBookingId = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(sourceId) ? sourceId : '';
@@ -607,11 +613,13 @@
   }
 
   function isFullyBooked(date) {
+    if (capacity?.enabled) return !capacity.times(date).length || Boolean(getBlockedDate(date));
     return getBookedTimes(date).length >= getCapacity(date) || Boolean(getBlockedDate(date));
   }
 
   function isDateSelectable(date) {
-    if (REGULAR_BOOKING_SEASON_CLOSED && !activeInvitation && !activeInquiry) return false;
+    if (capacity?.enabled) return calendarReady && capacity.valid && capacity.times(date).length>0 && date>=getEffectiveMinBookableString() && date<=getEffectiveLastBookableString() && !getBlockedDate(date) && (!REGULAR_BOOKING_SEASON_CLOSED || capacity.bookingOpen || activeInquiry || activeInvitation);
+    if (REGULAR_BOOKING_SEASON_CLOSED && !capacity?.bookingOpen && !activeInvitation && !activeInquiry) return false;
     if (activeInvitation?.date === date) {
       return calendarReady && date >= todayString && date <= lastBookableString && !getBlockedDate(date);
     }
@@ -665,7 +673,7 @@
   }
 
   function updateSelectedDateBox() {
-    if (REGULAR_BOOKING_SEASON_CLOSED && !activeInvitation && !activeInquiry) {
+    if (REGULAR_BOOKING_SEASON_CLOSED && !capacity?.bookingOpen && !activeInvitation && !activeInquiry) {
       selectedDateBox.textContent = SEASON_FULLY_BOOKED_MESSAGE;
     } else if (!calendarReady) {
       selectedDateBox.textContent = 'Tillgängligheten måste kontrolleras innan du kan välja en tid.';
@@ -754,7 +762,7 @@
       const tooSoon = !past && date < getEffectiveMinBookableString();
       const tooLate = date > getEffectiveLastBookableString();
       const blocked = Boolean(getBlockedDate(date));
-      const booked = getBookedTimes(date).length >= getCapacity(date);
+      const booked = isFullyBooked(date);
       const weekend = isWeekendDate(date);
       const invitationDate = activeInvitation?.date === date;
       const springWindowDate = isDateWithinInvitationWindow(date);
@@ -766,7 +774,7 @@
       }
       if (selectedDate === date) button.classList.add('selected');
       if (blocked || booked) button.classList.add('fully-booked');
-      if (past || tooLate || !calendarReady || (!weekend && !invitationDate) || (isSpringPriorityInvitation() && !springWindowDate)) button.classList.add('past');
+      if (past || tooLate || !calendarReady || (!capacity?.enabled && !weekend && !invitationDate) || (isSpringPriorityInvitation() && !springWindowDate)) button.classList.add('past');
       if (tooSoon && !invitationDate) button.classList.add('advance-notice');
       button.setAttribute('aria-pressed', selectedDate === date ? 'true' : 'false');
       button.disabled = !selectable;
@@ -777,7 +785,7 @@
           : invitationDate ? 'reserverad åt dig'
           : springWindowDate && weekend && !booked ? 'ledig för din förtursbokning'
           : booked ? 'bokad'
-            : !weekend ? 'vardag, kontakta oss för bokning'
+            : !weekend && !capacity?.enabled ? 'vardag, kontakta oss för bokning'
               : past || tooSoon || tooLate ? 'inte valbar' : 'ledig';
       button.setAttribute('aria-label', `${formatDateForDisplay(date)}: ${state}`);
 
@@ -830,7 +838,8 @@
   }
 
   async function fetchAvailability() {
-    if (REGULAR_BOOKING_SEASON_CLOSED && !activeInvitation && !activeInquiry) {
+    await capacity?.load();
+    if (REGULAR_BOOKING_SEASON_CLOSED && !capacity?.bookingOpen && !activeInvitation && !activeInquiry) {
       calendarReady = false;
       selectedDate = '';
       selectedTime = '';
@@ -1187,7 +1196,7 @@
     const shouldTrack = options.track !== false;
     clearDateTimeError();
     let message = '';
-    if (REGULAR_BOOKING_SEASON_CLOSED && !activeInvitation && !activeInquiry) message = SEASON_FULLY_BOOKED_MESSAGE;
+    if (REGULAR_BOOKING_SEASON_CLOSED && !capacity?.bookingOpen && !activeInvitation && !activeInquiry) message = SEASON_FULLY_BOOKED_MESSAGE;
     else if (!calendarReady) message = 'Vänta tills kalendern har laddats eller försök igen.';
     else if (!selectedDate) message = 'Välj en ledig dag i kalendern.';
     else if (!isDateSelectable(selectedDate)) message = 'Den valda dagen är inte längre ledig. Välj en annan dag.';
@@ -1316,6 +1325,8 @@
   function showStep(step, shouldFocus = true) {
     const safeStep = Math.max(1, Math.min(4, Number(step) || 1));
     currentStep = safeStep;
+    const flow=capacity?.enabled?[2,3,1,4]:[1,2,3,4];
+    const position=flow.indexOf(safeStep)+1;
     const names = ['Datum och tid', 'Tjänst och pris', 'Kontaktuppgifter', 'Kontrollera och bekräfta'];
     stepSections.forEach((section) => {
       section.hidden = Number(section.dataset.bookingStep) !== safeStep;
@@ -1323,13 +1334,14 @@
     progressItems.forEach((item) => {
       const itemStep = Number(item.dataset.progressStep);
       item.classList.toggle('is-current', itemStep === safeStep);
-      item.classList.toggle('is-complete', itemStep < safeStep);
+      item.classList.toggle('is-complete', flow.indexOf(itemStep) < flow.indexOf(safeStep));
       if (itemStep === safeStep) item.setAttribute('aria-current', 'step');
       else item.removeAttribute('aria-current');
     });
-    stepCounter.textContent = `Steg ${safeStep} av 4`;
+    stepCounter.textContent = `Steg ${position} av 4`;
     stepName.textContent = names[safeStep - 1];
     clearStatus();
+    if(safeStep===1 && capacity?.enabled)void capacity.refresh();
     if (safeStep === 4) {
       updateSummary();
       trackEvent('view_booking_summary', {
@@ -1353,6 +1365,7 @@
   }
 
   function restoreInitialStep() {
+    if(capacity?.enabled)return;
     let target = desiredInitialStep;
     if (target >= 2 && !validateStep1({ focus: false, track: false })) target = 1;
     clearStepErrors(1);
@@ -1403,6 +1416,8 @@
     appendSummaryRow(summaryService, 'Bostad', estimate.housingTypeLabel);
     appendSummaryRow(summaryService, 'Fönster', `${estimate.windowCount} totalt (${estimate.regularWindowCount} utan spröjs, ${estimate.muntinsCount} med spröjs)`);
     appendSummaryRow(summaryService, 'Putsning', estimate.serviceScopeValue);
+    if(capacity?.enabled){const opening=checkedValue('housingType')==='Lägenhet'?checkedValue('apartmentWindowOpening'):byId('windowOpeningGroup')?.querySelector('input:checked + span strong')?.textContent;const height=byId('windowHeightGroup')?.querySelector('input:checked + span strong')?.textContent;appendSummaryRow(summaryService,'Öppningssätt',opening||'Vet inte');appendSummaryRow(summaryService,'Höjd',height||'Vet inte');}
+    if(capacity?.enabled && capacity.valid){const p=capacity.payload();appendSummaryRow(summaryService,'Bokningssätt',p.capacityMode==='block'?'Tidsblock':p.capacityMode==='day'?'Heldag':'Två dagar');if(p.capacitySecondDate)appendSummaryRow(summaryService,'Andra dagen',formatDateForDisplay(p.capacitySecondDate));}
     appendSummaryRow(summaryService, 'RUT', getRutChoiceDisplay(checkedValue('rutChoice')));
     appendSummaryRow(summaryService, 'Transport', estimate.transportType);
     if (estimate.transportType === 'Båttransport behövs') {
@@ -1420,6 +1435,12 @@
       'Ny bokningsinbjudan',
       byId('recurrenceWeeks').value ? `Efter ${byId('recurrenceWeeks').value} veckor` : 'Nej, engångsbesök'
     );
+    const practicalLabels={access:'Tillträde'};
+    const practicalText={yes:'Ja',no:'Nej',unknown:'Vet inte',customer_home:'Jag möter arbetslaget',accessible:'Arbetsområdet tillgängligt',contact_required:'Kompletteras per telefon'};
+    Object.entries(practicalAnswers()).filter(([key])=>key==='access').forEach(([key,value])=>appendSummaryRow(summaryContact,practicalLabels[key],practicalText[value]));
+    appendSummaryRow(summaryContact,'Bilder',String(byId('bookingPhotos')?.files.length || 0)+' frivilliga bilder');
+    const sourceAnswer = byId('customerSourceAnswer');
+    if (sourceAnswer?.value) appendSummaryRow(summaryContact, 'Hur du hittade oss', sourceAnswer.options[sourceAnswer.selectedIndex].textContent);
     if (byId('message').value.trim()) appendSummaryRow(summaryContact, 'Övrigt', byId('message').value.trim());
 
     const total = document.createElement('strong');
@@ -1542,30 +1563,42 @@
     saveDraft();
   }
 
-  function getCampaignAttribution() {
-    try {
-      if (localStorage.getItem('berga_cookie_consent') !== 'accepted') return {};
-      const stored = JSON.parse(sessionStorage.getItem('bergaCampaignAttribution') || '{}');
-      if (!stored || typeof stored !== 'object') return {};
-      return {
-        utmSource: String(stored.utmSource || '').slice(0, 160),
-        utmMedium: String(stored.utmMedium || '').slice(0, 160),
-        utmCampaign: String(stored.utmCampaign || '').slice(0, 160),
-        utmContent: String(stored.utmContent || '').slice(0, 160),
-        utmTerm: String(stored.utmTerm || '').slice(0, 160),
-        referral: stored.referral === 'referral' ? 'referral' : '',
-        landingPage: String(stored.landingPage || '').slice(0, 160)
-      };
-    } catch {
-      return {};
-    }
+  function localStorageConsentAccepted() {
+    try { return window.localStorage.getItem('berga_cookie_consent') === 'accepted'; } catch { return false; }
   }
+
+  function getCampaignAttribution() {
+    return window.bergaAttribution?.get() || {};
+  }
+
+  function practicalAnswers() {
+    const access=byId('access')?.value || 'unknown';
+    const answers={access};
+    // Meeting the crew already establishes presence. Do not ask the same thing twice.
+    if(access==='customer_home')answers.home='yes';
+    const opening=checkedValue('housingType')==='Lägenhet'?checkedValue('apartmentWindowOpening'):byId('windowOpening')?.value;
+    if(opening==='inward'||opening==='Fönstren öppnas inåt')answers.opens_inside='yes';
+    return answers;
+  }
+  form.addEventListener('change',event=>{
+    if(event.target.name==='accessChoice'){
+      byId('access').value=event.target.value;
+      byId('access').dispatchEvent(new Event('change',{bubbles:true}));
+    }
+  });
+  byId('clearBookingPhotos')?.addEventListener('click',()=>{
+    byId('bookingPhotos').value='';
+    updateSummary();
+    setStatus('Bildvalet är borttaget. Redan sparade bilder ligger kvar på bokningen. Du kan fortsätta utan fler bilder.','success');
+  });
+  capacity = window.bergaCapacity?.({form,getHeaders,getScope:()=>checkedValue('serviceScope'),getOpening:()=>checkedValue('housingType')!=='Lägenhet'?(byId('windowOpening')?.value||'unknown'):checkedValue('apartmentWindowOpening')==='Fönstren öppnas inåt'?'inward':checkedValue('apartmentWindowOpening')==='Fönstren öppnas utåt'?'outward':'unknown',getAccess:()=>byId('access')?.value||'unknown',getCounts:()=>({regular:getWindowCountValue(),muntins:getMuntinsCountValue()}),getInvitation:()=>activeInvitation,getInquiry:()=>activeInquiry?{...activeInquiry.inquiry,token:activeInquiry.token}:null,onChange:pair=>{if(pair?.anchor)currentCalendarMonth=dateStringToCalendarMonth(pair.anchor);selectedDate=pair?.date||'';selectedTime=pair?.time||'';syncDateInputs();renderCalendar();renderTimes();updateSelectedDateBox();}}) || null;
 
   function buildBooking() {
     const estimate = calculateEstimatedPrice();
     const discountedPrice = calculateDiscountedPrice(estimate);
     const boatRequired = checkedValue('transportType') === 'Båttransport behövs';
     const booking = {
+      ...(capacity?.payload() || {}),
       name: byId('name').value.trim(),
       email: byId('email').value.trim(),
       phone: byId('phone').value.trim(),
@@ -1585,6 +1618,8 @@
       rebookedFromBookingId,
       invitationToken: activeInvitation ? invitationToken : '',
       attribution: getCampaignAttribution(),
+      customerSourceAnswer: byId('customerSourceAnswer')?.value || null,
+      customerPractical: practicalAnswers(),
       message: byId('message').value.trim(),
       price: discountedPrice.customerPrice,
       discountCode: appliedDiscount?.code || '',
@@ -1596,6 +1631,8 @@
 
   function buildFunctionPayload(booking) {
     return {
+      customerPractical: booking.customerPractical,
+      ...(booking.capacityMode ? {windowGroups:booking.windowGroups,capacityMode:booking.capacityMode,capacitySecondDate:booking.capacitySecondDate} : {}),
       name: booking.name,
       email: booking.email,
       phone: booking.phone,
@@ -1625,6 +1662,9 @@
       rebookedFromBookingId: booking.rebookedFromBookingId || null,
       invitationToken: booking.invitationToken || null,
       inquiryToken: activeInquiry?.token || null,
+      customerSourceAnswer: booking.customerSourceAnswer,
+      trackingConsent: localStorageConsentAccepted(),
+      referrerHost: booking.attribution.referrerHost || null,
       utmSource: booking.attribution.utmSource || null,
       utmMedium: booking.attribution.utmMedium || null,
       utmCampaign: booking.attribution.utmCampaign || null,
@@ -1660,6 +1700,8 @@
       bookingId: createdBooking?.bookingId || null,
       name: booking.name,
       date: booking.date,
+      capacitySecondDate:booking.capacitySecondDate||null,
+      capacityMode:booking.capacityMode||null,
       time: booking.time,
       housingType: booking.housingType,
       windowCount: booking.windowCount,
@@ -1785,6 +1827,9 @@
     submitBookingButton.focus();
   }
 
+  let savedBookingForPhotos = null;
+  let savedBookingContext = null;
+  const uploadedBookingPhotos = new Set();
   async function submitBooking() {
     if (bookingPending) return;
     for (let step = 1; step <= 3; step += 1) {
@@ -1796,7 +1841,8 @@
       }
     }
 
-    const { booking, estimate, discountedPrice } = buildBooking();
+    if(capacity?.enabled && !capacity.valid){showStep(1);setStatus('Kontrollera kapaciteten igen innan bokningen sparas.');return;}
+    const { booking, estimate, discountedPrice } = savedBookingContext || buildBooking();
     if (estimate.isQuote) {
       showStep(2);
       setStatus('Båttransport över 15 sjömil behöver en personlig offert. Använd offertlänken i transportdelen.');
@@ -1811,11 +1857,26 @@
     setStatus('Bokningen sparas och ditt bekräftelsemejl förbereds…', 'success');
 
     try {
-      const createdBooking = await createBooking(booking);
+      const files = [...(byId('bookingPhotos')?.files || [])];
+      window.bergaWorkOrder.validateFiles(files, 5);
+      const createdBooking = savedBookingForPhotos || await createBooking(booking);
       if (createdBooking.alreadyBooked) {
         safelyRemoveSession('bergaInquiryBooking');
         window.location.href = 'admin.html';
         return;
+      }
+      savedBookingForPhotos = createdBooking;
+      savedBookingContext = {booking, estimate, discountedPrice};
+      // Only photos remain editable once the booking has been accepted.
+      form.querySelectorAll('input:not(#bookingPhotos), select, textarea').forEach(input => { input.disabled = true; });
+      for (const file of files) {
+        if (uploadedBookingPhotos.has(file)) continue;
+        try {
+          await window.bergaWorkOrder.upload({endpoint:SUPABASE_FUNCTIONS_URL+'/work-order-photos',headers:getHeaders(),bookingId:String(createdBooking.bookingId),token:createdBooking.photoToken,file});
+          uploadedBookingPhotos.add(file);
+        } catch {
+          throw new Error('Bokningen är sparad och ska inte bokas igen. En bild kunde inte laddas upp. Försök igen eller ta bort bildvalet för att fortsätta utan den. Du kan också komplettera via länken i mejlet.');
+        }
       }
       saveConfirmationSummary(createdBooking, booking, estimate, discountedPrice);
       safelyRemoveSession(DRAFT_KEY);
@@ -1849,12 +1910,14 @@
     if (!calendarReady || currentCalendarMonth <= firstAvailableCalendarMonth) return;
     currentCalendarMonth = new Date(currentCalendarMonth.getFullYear(), currentCalendarMonth.getMonth() - 1, 1, 12);
     renderCalendar();
+    if(capacity?.enabled)void capacity.range(formatDate(currentCalendarMonth.getFullYear(),currentCalendarMonth.getMonth(),1));
   });
 
   nextMonthButton.addEventListener('click', () => {
     if (!calendarReady || currentCalendarMonth >= getLastCalendarMonth()) return;
     currentCalendarMonth = new Date(currentCalendarMonth.getFullYear(), currentCalendarMonth.getMonth() + 1, 1, 12);
     renderCalendar();
+    if(capacity?.enabled)void capacity.range(formatDate(currentCalendarMonth.getFullYear(),currentCalendarMonth.getMonth(),1));
   });
 
   retryCalendarButton.addEventListener('click', fetchAvailability);
@@ -1945,12 +2008,13 @@
       trackEvent('booking_step_complete', { step: currentStep, total_steps: 4 });
       trackEvent(`booking_step_${currentStep}_complete`);
       if (currentStep === 3) updateSummary();
-      showStep(currentStep + 1);
+      const flow=capacity?.enabled?[2,3,1,4]:[1,2,3,4];
+      showStep(flow[Math.min(3,flow.indexOf(currentStep)+1)]);
     });
   });
 
   document.querySelectorAll('[data-previous-step]').forEach((button) => {
-    button.addEventListener('click', () => showStep(currentStep - 1));
+    button.addEventListener('click', () => {const flow=capacity?.enabled?[2,3,1,4]:[1,2,3,4];showStep(flow[Math.max(0,flow.indexOf(currentStep)-1)]);});
   });
 
   document.querySelectorAll('[data-edit-step]').forEach((button) => {
@@ -1984,7 +2048,8 @@
       return;
     }
     const hasInvitation = activeInquiry ? false : await loadBookingInvitation();
-    if (!hasInvitation && !activeInquiry) {
+    await capacity?.load();
+    if (!hasInvitation && !activeInquiry && !capacity?.enabled) {
       regularBookingExperience.hidden = true;
       paxExperience.hidden = false;
       if (invitationLoadError) {
@@ -1996,6 +2061,27 @@
     }
     regularBookingExperience.hidden = false;
     paxExperience.hidden = true;
+    if (capacity?.enabled) {
+      weekdayBookingNotice.hidden = true;
+      seasonBookingNotice.hidden = !REGULAR_BOOKING_SEASON_CLOSED || capacity.bookingOpen || Boolean(activeInquiry);
+      invitationBookingNotice.hidden = !activeInvitation;
+      regularBookingExperience.setAttribute('aria-label','Bokningsformulär');
+      const explanation=document.querySelector('[data-booking-step="1"] .step-heading > p:last-child');
+      if(explanation)explanation.textContent='Här visas lediga tider utifrån uppgifterna du redan har fyllt i.';
+      const progressList=document.querySelector('.booking-progress-list');
+      [2,3,1,4].forEach((step,i)=>{const item=progressItems.find(item=>Number(item.dataset.progressStep)===step);if(item){item.querySelector('span').textContent=String(i+1);progressList.append(item);}const section=stepSections.find(s=>Number(s.dataset.bookingStep)===step);const kicker=section?.querySelector('.step-kicker');if(kicker)kicker.textContent=`Steg ${i+1} av 4`;});
+      const firstBack=document.querySelector('[data-booking-step="2"] [data-previous-step]');if(firstBack)firstBack.hidden=true;
+      const contactNext=document.querySelector('[data-booking-step="3"] [data-next-step]');if(contactNext)contactNext.textContent='Välj tid';
+      const timeBack=document.createElement('button');timeBack.type='button';timeBack.className='button button-quiet';timeBack.textContent='Tillbaka';timeBack.onclick=()=>showStep(3);continueFromCalendarButton.before(timeBack);
+      if (!activeInquiry && !activeInvitation) {
+        document.title='Boka fönsterputs | Berga Fönsterputs';
+        byId('bookingTitle').textContent='Boka din fönsterputs';
+        byId('bookingEyebrow').textContent='Bokning och förfrågan';
+        byId('bookingIntroCopy').textContent='Fyll i uppgifterna och se ditt pris. Sedan väljer du en ledig tid som passar ditt besök.';
+        const benefits=document.querySelector('.booking-trust-list');if(benefits)benefits.hidden=true;
+        document.querySelectorAll('a[href="bokning.html#paxning"]').forEach(link=>{link.textContent='Boka fönsterputs';link.href='bokning.html';});
+      }
+    }
     if (activeInquiry) {
       const inquiry = activeInquiry.inquiry;
       document.title = 'Boka från förfrågan | Berga Fönsterputs';
@@ -2010,6 +2096,8 @@
       byId('name').value = inquiry.name || '';
       byId('email').value = inquiry.email || '';
       byId('phone').value = inquiry.phone || '';
+      byId('location').value = inquiry.capacity_request?.address || '';
+      if(inquiry.capacity_request?.scope) setCheckedValue('serviceScope',inquiry.capacity_request.scope);
       const banner = document.createElement('p');
       banner.textContent = 'Bokning från förfrågan. Ärendet blir Bokad när bokningen sparas. ';
       const back = document.createElement('a');
@@ -2023,7 +2111,7 @@
     updateApartmentWindowOpeningFields();
     updateBoatFields();
     updateLivePrice();
-    showStep(1, false);
+    showStep(capacity?.enabled?2:1, false);
     fetchAvailability();
   }
 

@@ -1,3 +1,5 @@
+import { capacityAddress, capacityTravelHeaders } from '../_shared/capacity-travel.ts';
+import {validatePractical} from '../_shared/work-order-validation.ts';
 import { emailDocument } from '../_shared/email-presentation.ts';
 import {
   InvalidJsonBodyError,
@@ -11,6 +13,10 @@ const corsHeaders = {
 };
 
 type BookingPayload = {
+  windowGroups?: unknown;
+  capacityMode?: string;
+  capacitySecondDate?: string | null;
+  customerPractical?: unknown;
   name: string;
   email: string;
   phone: string;
@@ -34,6 +40,10 @@ type BookingPayload = {
   recurrence_weeks?: number | string | null;
   rebookedFromBookingId?: string | null;
   invitationToken?: string | null;
+  inquiryToken?: string | null;
+  customerSourceAnswer?: string;
+  trackingConsent?: boolean;
+  referrerHost?: string;
   utmSource?: string;
   utmMedium?: string;
   utmCampaign?: string;
@@ -54,7 +64,8 @@ function jsonResponse(body: unknown, status = 200) {
     status,
     headers: {
       ...corsHeaders,
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store'
     }
   });
 }
@@ -86,11 +97,29 @@ function isDirectServicePostalCode(value: string) {
   return /^1\d{4}$/.test(value);
 }
 
-function normalizeAttribution(value: string | undefined) {
-  const normalized = String(value || '').trim();
-  return normalized && /^[A-Za-z0-9ÅÄÖåäö._~:/?&=%+\-]{1,160}$/u.test(normalized)
-    ? normalized
-    : null;
+function normalizeAttribution(value: unknown) {
+  const normalized = typeof value === 'string' ? value.trim() : '';
+  return normalized.length <= 120 && /^[\p{L}\p{N} _.,~+\-]+$/u.test(normalized)
+    && !/\d{7}/.test(normalized) ? normalized : null;
+}
+function marketingFields(payload: BookingPayload) {
+  const answers = new Set(['google','instagram','facebook','tiktok','recommendation','in_person','other','dont_remember']);
+  const allowed = payload.trackingConsent === true;
+  const host = typeof payload.referrerHost === 'string' ? payload.referrerHost.toLowerCase() : '';
+  const safeHost = host.length <= 253 && /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)
+    && !/^(www\.)?bergafonsterputs\.se$/.test(host) ? host : null;
+  return {
+    customer_source_answer: answers.has(payload.customerSourceAnswer || '') ? payload.customerSourceAnswer : null,
+    tracking_consent: allowed,
+    referrer_host: allowed ? safeHost : null,
+    utm_source: allowed ? normalizeAttribution(payload.utmSource) : null,
+    utm_medium: allowed ? normalizeAttribution(payload.utmMedium) : null,
+    utm_campaign: allowed ? normalizeAttribution(payload.utmCampaign) : null,
+    utm_content: allowed ? normalizeAttribution(payload.utmContent) : null,
+    utm_term: allowed ? normalizeAttribution(payload.utmTerm) : null,
+    attribution_ref: allowed && payload.attributionRef === 'referral' ? 'referral' : null,
+    landing_page: null
+  };
 }
 
 function getRecurrenceWeeks(payload: BookingPayload) {
@@ -467,6 +496,9 @@ Deno.serve(async (req) => {
     payload.location = String(payload.location).trim();
     payload.message = String(payload.message || '').trim();
 
+    let customerPractical;
+    try { customerPractical = validatePractical(payload.customerPractical); }
+    catch { return jsonResponse({error:'Kontrollera de praktiska uppgifterna.'},400); }
     const normalizedPhone = normalizePhone(payload.phone);
     const normalizedPostalCode = normalizePostalCode(payload.postalCode || payload.postal_code);
     const recurrenceWeeks = getRecurrenceWeeks(payload);
@@ -513,7 +545,7 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Du behöver bekräfta integritetsinformationen innan bokningen skickas.' }, 400);
     }
 
-    if (!isAllowedStartTime(payload.time)) {
+    if (!(payload.capacityMode ? /^([01]\d|2[0-3]):(00|30)$/.test(payload.time) : isAllowedStartTime(payload.time))) {
       return jsonResponse({ error: 'Välj en giltig starttid mellan 10:00 och 17:00.' }, 400);
     }
 
@@ -573,6 +605,31 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Email secrets are missing' }, 500);
     }
 
+    let capacityBookingOpen = false;
+    if(payload.capacityMode){
+      const state=await fetch(`${supabaseUrl}/rest/v1/rpc/capacity_status`,{method:'POST',headers:{apikey:serviceRoleKey,Authorization:`Bearer ${serviceRoleKey}`,'Content-Type':'application/json'},body:'{}'});
+      if(!state.ok)return jsonResponse({error:'Kapaciteten kunde inte kontrolleras.'},503);
+      const status=await state.json();
+      if(!status.enabled)return jsonResponse({error:'Kapacitetsmodellen är inte aktiverad.'},409);
+      capacityBookingOpen=Boolean(status.bookingOpen);
+    }
+    let inquiryContext: {id: string; status: string; bookingId: string | null} | null = null;
+    const inquiryToken = String(payload.inquiryToken || '').trim();
+    const lookupInquiry = async () => {
+      const response = await fetch(`${supabaseUrl}/rest/v1/rpc/inquiry_booking_context`, {
+        method: 'POST', headers: {apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}`, 'Content-Type': 'application/json'},
+        body: JSON.stringify({p_token: inquiryToken})
+      });
+      if (!response.ok) throw new Error('Förfrågan kunde inte kontrolleras.');
+      return await response.json();
+    };
+    if (inquiryToken) {
+      if (!/^[a-f0-9-]{36}$/i.test(inquiryToken) || invitationToken) return jsonResponse({error:'Ogiltig bokningskoppling.'},400);
+      inquiryContext = await lookupInquiry();
+      if (!inquiryContext) return jsonResponse({error:'Förfrågan är avslutad eller bokningskopplingen har gått ut. Öppna den igen i admin.'},409);
+      if (inquiryContext.bookingId) return jsonResponse({alreadyBooked:true,bookingId:inquiryContext.bookingId});
+    }
+
     let invitationRecord: {
       id: number;
       email: string;
@@ -613,7 +670,7 @@ Deno.serve(async (req) => {
           && invitationRecord.window_end
           && payload.date >= invitationRecord.window_start
           && payload.date <= invitationRecord.window_end
-          && isBookableTime(payload.time, payload.date)
+          && (payload.capacityMode || isBookableTime(payload.time, payload.date))
         )
         : invitationRecord.booking_date === payload.date;
       if (!invitationDateMatches) {
@@ -621,7 +678,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (!invitationRecord && REGULAR_BOOKING_SEASON_CLOSED) {
+    if (!invitationRecord && REGULAR_BOOKING_SEASON_CLOSED && !capacityBookingOpen && !inquiryContext) {
       return jsonResponse({ error: 'Berga Fönsterputs är fullbokade resten av säsongen.' }, 409);
     }
 
@@ -639,9 +696,11 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Välj ett giltigt datum mellan två dagar och tolv månader framåt.' }, 400);
     }
 
-    if (!invitationRecord && !isBookableTime(payload.time, payload.date)) {
+    if (!payload.capacityMode && !invitationRecord && !isBookableTime(payload.time, payload.date)) {
       return jsonResponse({ error: 'Onlinebokning är endast tillgänglig på lördagar och söndagar. Kontakta oss om du vill boka på en vardag.' }, 400);
     }
+
+    if(payload.capacitySecondDate && (payload.capacityMode!=='two_days' || !isBookableDate(payload.capacitySecondDate) || payload.capacitySecondDate<=payload.date || (invitationRecord?.invitation_type==='spring_priority' && payload.capacitySecondDate>String(invitationRecord.window_end))))return jsonResponse({error:'Välj ett giltigt ledigt dagpar inom bokningsperioden.'},400);
 
     const clientIp = String(
       req.headers.get('cf-connecting-ip')
@@ -683,6 +742,7 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Det valda datumet är inte bokbart. Välj en annan dag.' }, 409);
     }
 
+    if (!payload.capacityMode) {
     const capacityOverrideRes = await fetchSupabaseRows(
       `${supabaseUrl}/rest/v1/booking_capacity_overrides?select=extra_bookings&booking_date=eq.${encodeURIComponent(payload.date)}&limit=1`,
       serviceRoleKey
@@ -723,7 +783,21 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Det valda datumet är redan bokat. Välj en annan dag.' }, 409);
     }
 
+    }
     const normalizedDiscountCode = String(payload.discountCode || '').trim().toUpperCase();
+    const routeKey = Deno.env.get('BOOKING_GEOAPIFY_API_KEY');
+    const travelHeaders = routeKey && payload.capacityMode === 'block'
+      ? await capacityTravelHeaders({
+        url: supabaseUrl,
+        headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` },
+        key: routeKey,
+        candidate: capacityAddress(payload.location, normalizedPostalCode, payload.transportType || 'Fastland'),
+        from: payload.date,
+        to: payload.date,
+        signal: req.signal
+      })
+      : {};
+
     let appliedDiscount: AppliedDiscount | null = null;
     const customerLaborPriceBeforeDiscount = getCustomerLaborPriceBeforeDiscount(priceBreakdown);
 
@@ -759,6 +833,9 @@ Deno.serve(async (req) => {
     const finalPrice = finalizedPrice.customerPrice;
     const managementToken = createRutFormToken();
     const bookingInsert = {
+      ...(payload.capacityMode ? {window_groups:payload.windowGroups,capacity_mode:payload.capacityMode,capacity_second_date:payload.capacitySecondDate||null} : {}),
+      ...(inquiryContext ? {inquiry_id: inquiryContext.id} : {}),
+      customer_practical: customerPractical,
       customer_name: payload.name,
       email: payload.email,
       phone: normalizedPhone || payload.phone,
@@ -799,13 +876,7 @@ Deno.serve(async (req) => {
       recurrence_weeks: recurrenceWeeks,
       recurrence_opt_in_at: recurrenceWeeks ? new Date().toISOString() : null,
       rebooked_from_booking_id: rebookedFromBookingId || null,
-      utm_source: normalizeAttribution(payload.utmSource),
-      utm_medium: normalizeAttribution(payload.utmMedium),
-      utm_campaign: normalizeAttribution(payload.utmCampaign),
-      utm_content: normalizeAttribution(payload.utmContent),
-      utm_term: normalizeAttribution(payload.utmTerm),
-      attribution_ref: payload.attributionRef === 'referral' ? 'referral' : null,
-      landing_page: normalizeAttribution(payload.landingPage),
+      ...marketingFields(payload),
       consent_accepted: true,
       status: 'awaiting_confirmation',
       payment_status: 'unpaid'
@@ -834,6 +905,7 @@ Deno.serve(async (req) => {
           apikey: serviceRoleKey,
           Authorization: `Bearer ${serviceRoleKey}`,
           'Content-Type': 'application/json',
+          ...travelHeaders,
           Prefer: 'return=representation'
         },
         body: JSON.stringify(insertWithSchemaFallback)
@@ -874,7 +946,11 @@ Deno.serve(async (req) => {
           { p_discount_code_id: appliedDiscount.discount_code_id }
         );
       }
-      return jsonResponse({ error: 'Bokningen kunde inte sparas just nu. Försök igen.' }, 500);
+      if (inquiryContext) {
+        const latest = await lookupInquiry();
+        if (latest?.bookingId) return jsonResponse({alreadyBooked:true,bookingId:latest.bookingId});
+      }
+      return jsonResponse({ error: payload.capacityMode ? 'Tiden är inte längre tillgänglig eller underlaget behöver bedömas. Kontrollera kapaciteten och välj igen.' : 'Bokningen kunde inte sparas just nu. Försök igen.' }, payload.capacityMode ? 409 : 500);
     }
 
     const [savedBooking] = await bookingRes.json();
@@ -1064,7 +1140,7 @@ Deno.serve(async (req) => {
           <tr><td style="padding: 8px 0; font-weight: 700;">Telefon</td><td style="padding: 8px 0;">${escapeHtml(payload.phone)}</td></tr>
           <tr><td style="padding: 8px 0; font-weight: 700;">Adress</td><td style="padding: 8px 0;">${escapeHtml(payload.location)}</td></tr>
           <tr><td style="padding: 8px 0; font-weight: 700;">Postnummer</td><td style="padding: 8px 0;">${escapeHtml(normalizedPostalCode)}</td></tr>
-          <tr><td style="padding: 8px 0; font-weight: 700;">Datum</td><td style="padding: 8px 0;">${escapeHtml(payload.date)}</td></tr>
+          <tr><td style="padding: 8px 0; font-weight: 700;">Datum</td><td style="padding: 8px 0;">${escapeHtml(payload.date + (payload.capacitySecondDate ? ' och ' + payload.capacitySecondDate : ''))}</td></tr>
           <tr><td style="padding: 8px 0; font-weight: 700;">Tid</td><td style="padding: 8px 0;">${escapeHtml(payload.time)}</td></tr>
           <tr><td style="padding: 8px 0; font-weight: 700;">Typ av bostad</td><td style="padding: 8px 0;">${safeHousingType}</td></tr>
           <tr><td style="padding: 8px 0; font-weight: 700;">RUT-val</td><td style="padding: 8px 0;">${safeRutChoice}</td></tr>
@@ -1350,6 +1426,7 @@ Deno.serve(async (req) => {
     return jsonResponse({
       success: true,
       bookingId: savedBooking?.id || null,
+      photoToken: managementToken,
       price: finalPrice,
       originalPrice,
       laborCostBeforeRut: finalizedPrice.laborCostBeforeRut,

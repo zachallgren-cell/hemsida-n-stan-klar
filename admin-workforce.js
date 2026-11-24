@@ -158,7 +158,7 @@
       if (source) {
         source.innerHTML = unplanned.length ? unplanned.map((booking) => `<article class="workforce-booking-row" data-booking-id="${escapeHtml(booking.id)}">
           <div><strong>${escapeHtml(booking.customer_name || 'Kund')}</strong><span>${escapeHtml(formatDate(booking.booking_date))} · ${escapeHtml(booking.booking_time || 'Tid saknas')} · ${escapeHtml(booking.address || '')}</span></div>
-          <label>Minuter<input class="job-estimated-minutes" type="number" min="15" max="1440" step="15" value="180"></label>
+          <label>Minuter<input class="job-estimated-minutes" type="number" min="1" max="1440" step="1" placeholder="Tidsunderlag saknas"></label>
           <label>Personal<input class="job-required-staff" type="number" min="1" max="20" value="1"></label>
           <label>Checklista<select class="job-template-select">${templateOptions()}</select></label>
           <button type="button" class="button button-primary action-create-staff-job">Skapa pass</button>
@@ -180,8 +180,9 @@
         const statusLabel = { draft: 'Utkast', open: 'Öppet', fully_staffed: 'Fullbemannat', in_progress: 'Pågår', completed: 'Slutfört', cancelled: 'Avbrutet' }[job.status] || job.status;
         return `<article class="workforce-job-card" data-job-id="${escapeHtml(job.id)}">
           <div class="workforce-job-heading"><div><strong>${escapeHtml(job.customer_name || 'Kund')}</strong><span>${escapeHtml(formatDateTime(job.scheduled_start))} · ${escapeHtml(job.service_label)} · ${escapeHtml(job.area_label || '')}</span></div><span class="badge ${job.status === 'completed' ? 'completed' : job.status === 'cancelled' ? 'cancelled' : job.status === 'fully_staffed' ? 'confirmed' : 'pending'}">${escapeHtml(statusLabel)}</span></div>
-          <div class="workforce-job-facts"><span>${jobAssignments.length}/${job.required_staff} personal</span><span>${Math.round(job.estimated_minutes / 60 * 10) / 10} tim planerat</span><span>${formatMoney(job.commission_base_ex_vat_ore * job.commission_rate_basis_points / 10000)} provisionspott</span></div>
+          <div class="workforce-job-facts"><span>${jobAssignments.length}/${job.required_staff} personal</span><span>${job.estimated_minutes ? Math.round(job.estimated_minutes / 60 * 10) / 10 + ' tim registrerat' : 'Tidsunderlag saknas'}</span><span>${formatMoney(job.commission_base_ex_vat_ore * job.commission_rate_basis_points / 10000)} provisionspott</span></div>
           <div class="assigned-people">${people || '<span class="muted-copy">Ingen tilldelad</span>'}</div>
+          <details class="memory-shell" data-job-knowledge><summary>Kunskap och erfarenheter</summary><div data-job-memory></div></details>
           <div class="workforce-job-actions">
             ${!['completed', 'cancelled'].includes(job.status) && availableStaff.length && jobAssignments.length < job.required_staff ? `<select class="assignment-staff-select"><option value="">Välj personal…</option>${availableStaff.map((member) => `<option value="${escapeHtml(member.user_id)}">${escapeHtml(member.display_name)}</option>`).join('')}</select><button type="button" class="button button-secondary action-assign-staff">Tilldela</button>` : ''}
             ${job.status === 'draft' || job.status === 'cancelled' ? '<button type="button" class="button button-secondary action-job-status" data-status="open">Öppna paxning</button>' : ''}
@@ -346,7 +347,7 @@
         await rpc('admin_upsert_staff_job_from_booking', {
           p_booking_id: row.dataset.bookingId,
           p_scheduled_start: null,
-          p_estimated_minutes: Number(row.querySelector('.job-estimated-minutes').value),
+          p_estimated_minutes: (row.querySelector('.job-estimated-minutes').value ? Number(row.querySelector('.job-estimated-minutes').value) : null),
           p_required_staff: Number(row.querySelector('.job-required-staff').value),
           p_checklist_template_id: row.querySelector('.job-template-select').value || null
         });
@@ -359,6 +360,11 @@
       const card = event.target.closest('[data-job-id]');
       if (!card) return;
       const jobId = card.dataset.jobId;
+      if (event.target.closest('[data-job-knowledge] summary')) {
+        const element = card.querySelector('[data-job-memory]');
+        if (element && !element.childNodes.length) document.dispatchEvent(new CustomEvent('berga:memory-context', {detail:{element,jobId}}));
+        return;
+      }
       const assign = event.target.closest('.action-assign-staff');
       const release = event.target.closest('.action-release-assignment');
       const statusButton = event.target.closest('.action-job-status');

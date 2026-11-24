@@ -8,7 +8,7 @@
   <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://xeyippgcoqfskcmqzazx.functions.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://xeyippgcoqfskcmqzazx.functions.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
   <title>Hantera bokning | Berga Fönsterputs</title>
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
   <link rel="apple-touch-icon" sizes="192x192" href="/favicon-192.png">
@@ -177,6 +177,7 @@
     </div>
   </footer>
 
+  <script src="work-order.js?v=20261026"></script>
   <script>
     (() => {
       'use strict';
@@ -380,13 +381,25 @@
       }
 
       function renderBooking(booking) {
+        let photoSection=document.getElementById('customerPhotoUpload');
+        if(!photoSection){
+          photoSection=document.createElement('section');photoSection.id='customerPhotoUpload';photoSection.className='panel';
+          photoSection.innerHTML='<h2>Komplettera med kundbilder</h2><p>Frivilligt. Högst 5 JPEG-, PNG- eller WebP-bilder, 5 MB per bild. En ny kundbild gör att bokningen behöver granskas igen.</p><label>Bilder inför jobbet<input type="file" multiple accept="image/jpeg,image/png,image/webp"></label><button type="button" class="button">Ladda upp bilder</button><p role="status"></p>';
+          document.querySelector('main').append(photoSection);
+          photoSection.querySelector('button').onclick=async(event)=>{
+            const button=event.currentTarget,status=photoSection.querySelector('[role="status"]');button.disabled=true;
+            try{const files=[...photoSection.querySelector('input').files];window.bergaWorkOrder.validateFiles(files);if(!files.length)throw new Error('Välj minst en bild.');for(const file of files)await window.bergaWorkOrder.upload({endpoint:ENDPOINT.replace('/manage-booking','/work-order-photos'),headers:{apikey:SUPABASE_ANON_KEY,'Content-Type':'application/json'},bookingId,token:managementToken,file});status.textContent='Bilderna är sparade på din bokning.';photoSection.querySelector('input').value='';}
+            catch(error){status.textContent=error.message;}finally{button.disabled=false;}
+          };
+        }
+        photoSection.hidden=['cancelled','expired'].includes(booking.status);
         currentBooking = booking;
         const copy = statusCopy[booking.status] || statusCopy.pending;
         statusPill.textContent = copy.pill;
         statusPill.className = `status-pill${copy.className ? ` ${copy.className}` : ''}`;
         statusTitle.textContent = copy.title;
         statusDescription.textContent = copy.description;
-        dateBadge.textContent = formatDate(booking.bookingDate);
+        dateBadge.textContent = formatDate(booking.bookingDate)+(booking.secondDate?' och '+formatDate(booking.secondDate):'');
         timeBadge.textContent = booking.bookingTime ? `Klockan ${booking.bookingTime}` : 'Tid ej angiven';
 
         setText('detailId', booking.id);
@@ -523,12 +536,15 @@
 
       function downloadCalendar() {
         const booking = currentBooking;
-        if (!booking || !/^\d{4}-\d{2}-\d{2}$/.test(booking.bookingDate) || !BOOKABLE_TIMES.includes(booking.bookingTime)) {
+        if (!booking || !/^\d{4}-\d{2}-\d{2}$/.test(booking.bookingDate) || !(booking.capacityMode?/^([01]\d|2[0-3]):(00|30)$/.test(booking.bookingTime):BOOKABLE_TIMES.includes(booking.bookingTime))) {
           showNotice('Kalenderfilen kunde inte skapas för den här bokningen.', 'error');
           return;
         }
         const date = booking.bookingDate.replaceAll('-', '');
         const hour = Number(booking.bookingTime.slice(0, 2));
+        const start=hour*60+Number(booking.bookingTime.slice(3,5));
+        const end=booking.capacityMode==='day'||booking.capacityMode==='two_days'?(booking.workEnd||1080):start+(booking.blockMinutes||60);
+        const clock=minutes=>`${String(Math.floor(minutes/60)).padStart(2,'0')}${String(minutes%60).padStart(2,'0')}00`;
         const cancelled = booking.status === 'cancelled';
         const lines = [
           'BEGIN:VCALENDAR',
@@ -540,8 +556,8 @@
           `UID:booking-${booking.id}@bergafonsterputs.se`,
           `DTSTAMP:${utcStamp()}`,
           `SEQUENCE:${Number(booking.calendarSequence) || 0}`,
-          `DTSTART;TZID=Europe/Stockholm:${date}T${String(hour).padStart(2, '0')}0000`,
-          `DTEND;TZID=Europe/Stockholm:${date}T${String(hour + 1).padStart(2, '0')}0000`,
+          `DTSTART;TZID=Europe/Stockholm:${date}T${clock(start)}`,
+          `DTEND;TZID=Europe/Stockholm:${date}T${clock(end)}`,
           `STATUS:${cancelled ? 'CANCELLED' : 'CONFIRMED'}`,
           `SUMMARY:${icsEscape('Fönsterputs – Berga Fönsterputs')}`,
           `LOCATION:${icsEscape(booking.address)}`,
@@ -549,6 +565,7 @@
           'END:VEVENT',
           'END:VCALENDAR'
         ];
+        if(booking.secondDate){const event=lines.slice(lines.indexOf('BEGIN:VEVENT'),lines.indexOf('END:VEVENT')+1).map(line=>line.startsWith('UID:')?line.replace('@','-day2@'):line.replace(date+'T',booking.secondDate.replaceAll('-','')+'T'));lines.splice(lines.length-1,0,...event);}
         const blob = new Blob([`${lines.join('\r\n')}\r\n`], { type: 'text/calendar;charset=utf-8' });
         const link = document.createElement('a');
         const objectUrl = URL.createObjectURL(blob);

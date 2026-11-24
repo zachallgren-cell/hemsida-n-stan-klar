@@ -15,9 +15,12 @@
   <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="booking.css?v=20260901-2">
   <script src="cookie-consent.js?v=20260720" defer></script>
-  <script src="site.js?v=20260901" defer></script>
-  <script src="paxning.js?v=20260901" defer></script>
-  <script src="booking.js?v=20261121-adm03" defer></script>
+  <script src="site.js?v=20261102-mkt03" defer></script>
+  <script src="paxning.js?v=20261102-mkt03" defer></script>
+  <script src="work-order.js?v=20261026"></script>
+  <script src="booking-capacity.js?v=20261124-2" defer></script>
+  <script src="booking.js?v=20261102-mkt03" defer></script>
+  <link rel="stylesheet" href="capacity.css?v=20261122">
 </head>
 <body class="booking-page">
   <a class="skip-link" href="#main-content">Hoppa till bokningen</a>
@@ -99,7 +102,7 @@
                   <option value="interior_exterior">In- och utvändigt</option>
                 </select>
               </div>
-              <div class="field field-wide">
+              <div class="field field-wide"><label for="paxCustomerSourceAnswer">Hur hittade du Berga Fönsterputs? <span>(valfritt)</span></label><select id="paxCustomerSourceAnswer" name="customerSourceAnswer"><option value="">Välj om du vill</option><option value="google">Google</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="tiktok">TikTok</option><option value="recommendation">Rekommendation från någon</option><option value="in_person">Såg er på plats, på bilen eller på ett event</option><option value="other">Annat</option><option value="dont_remember">Minns inte</option></select></div><div class="field field-wide">
                 <label for="paxMessage">Meddelande <span>(frivilligt)</span></label>
                 <textarea id="paxMessage" name="message" maxlength="1500" rows="4" placeholder="Något du vill att vi känner till?"></textarea>
               </div>
@@ -202,7 +205,7 @@
 
             <div class="calendar-status" id="calendarStatus" data-state="loading" role="status" aria-live="polite">
               <span id="calendarStatusText">Hämtar lediga tider…</span>
-              <button type="button" class="text-button" id="retryCalendarButton" hidden>Försök igen</button>
+              <button type="button" class="button button-secondary button-small" id="retryCalendarButton" hidden>Försök igen</button>
             </div>
 
             <div class="calendar-weekdays" id="calendarWeekdays" aria-hidden="true">
@@ -450,7 +453,8 @@
               </div>
               <div class="field field-wide" id="locationField">
                 <label for="location">Adress där jobbet ska utföras</label>
-                <input type="text" id="location" name="location" autocomplete="street-address" maxlength="240" placeholder="Gatuadress och ort" aria-describedby="locationError">
+                <input type="text" id="location" name="location" autocomplete="street-address" maxlength="240" placeholder="Gatuadress och ort" aria-describedby="locationError routingPrivacy">
+                <p class="field-help" id="routingPrivacy" hidden>För att visa lediga tider kan vi beräkna restid med Geoapify. Läs mer i <a href="integritet.html#mottagare">integritetsinformationen</a>.</p>
                 <p class="field-error" id="locationError" role="alert" hidden></p>
               </div>
               <div class="field" id="recurrenceWeeksField">
@@ -463,9 +467,29 @@
                 <p class="field-help" id="recurrenceWeeksHelp">Ingen ny tid bokas automatiskt. Du väljer själv om du vill boka igen.</p>
                 <p class="field-error" id="recurrenceWeeksError" role="alert" hidden></p>
               </div>
-              <div class="field field-wide" id="messageField">
+              <section class="visit-details field-wide" id="workOrderQuestions" aria-labelledby="visitDetailsTitle">
+                <h3 id="visitDetailsTitle">Inför besöket</h3>
+                <fieldset class="choice-group" id="accessGroup">
+                  <legend>Hur får vi tillträde?</legend>
+                  <input type="hidden" id="access" value="unknown">
+                  <div class="choice-grid choice-grid-two">
+                    <label class="choice-card"><input type="radio" name="accessChoice" value="customer_home"><span><strong>Jag möter er</strong><small>Jag är på plats och öppnar</small></span></label>
+                    <label class="choice-card"><input type="radio" name="accessChoice" value="accessible"><span><strong>Det är tillgängligt</strong><small>Arbetsområdet går att komma åt</small></span></label>
+                    <label class="choice-card"><input type="radio" name="accessChoice" value="contact_required"><span><strong>Kontakta mig först</strong><small>Vi stämmer av tillträdet</small></span></label>
+                    <label class="choice-card"><input type="radio" name="accessChoice" value="unknown"><span><strong>Vet inte ännu</strong><small>Vi löser detaljerna tillsammans</small></span></label>
+                  </div>
+                  <p class="field-help">Vid invändig puts behöver vi komma in. Skriv inga portkoder eller nyckeluppgifter här.</p>
+                </fieldset>
+                <div class="field booking-photo-field">
+                  <label for="bookingPhotos">Bilder inför jobbet <span>(frivilligt)</span></label>
+                  <input id="bookingPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+                  <div class="photo-actions"><button type="button" class="button button-secondary" id="clearBookingPhotos">Ta bort bildvalet</button></div>
+                  <p class="field-help">Högst 5 bilder, 5 MB per bild. JPEG, PNG eller WebP.</p>
+                </div>
+              </section>
+              <div class="field field-wide"><label for="customerSourceAnswer">Hur hittade du Berga Fönsterputs? <span>(valfritt)</span></label><select id="customerSourceAnswer" name="customerSourceAnswer"><option value="">Välj om du vill</option><option value="google">Google</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="tiktok">TikTok</option><option value="recommendation">Rekommendation från någon</option><option value="in_person">Såg er på plats, på bilen eller på ett event</option><option value="other">Annat</option><option value="dont_remember">Minns inte</option></select></div><div class="field field-wide" id="messageField">
                 <label for="message">Något mer vi behöver veta? <span>(frivilligt)</span></label>
-                <textarea id="message" name="message" rows="4" maxlength="2000" placeholder="Till exempel parkering, portkod eller svåråtkomliga fönster" aria-describedby="messageError"></textarea>
+                <textarea id="message" name="message" rows="4" maxlength="2000" placeholder="Till exempel höga fönster, kända skador eller parkering." aria-describedby="messageError"></textarea>
                 <p class="field-error" id="messageError" role="alert" hidden></p>
               </div>
             </div>
@@ -475,7 +499,7 @@
               <ul>
                 <li><strong>Töm alla fönsterbrädor helt.</strong></li>
                 <li>Flytta undan möbler, växter, gardiner och andra saker som står i vägen.</li>
-                <li>Se till att alla fönster är fria, åtkomliga och går att öppna när vi kommer.</li>
+                <li>Se till att fönstren är fria och åtkomliga när vi kommer.</li>
               </ul>
             </div>
 
@@ -503,28 +527,28 @@
             <article class="summary-card">
               <div class="summary-heading">
                 <h3>Datum och tid</h3>
-                <button type="button" class="edit-button" data-edit-step="1">Ändra <span class="sr-only">datum och tid</span></button>
+                <button type="button" class="button button-secondary button-small" data-edit-step="1">Ändra <span class="sr-only">datum och tid</span></button>
               </div>
               <dl id="summaryTime"></dl>
             </article>
             <article class="summary-card">
               <div class="summary-heading">
                 <h3>Tjänst</h3>
-                <button type="button" class="edit-button" data-edit-step="2">Ändra <span class="sr-only">tjänst</span></button>
+                <button type="button" class="button button-secondary button-small" data-edit-step="2">Ändra <span class="sr-only">tjänst</span></button>
               </div>
               <dl id="summaryService"></dl>
             </article>
             <article class="summary-card">
               <div class="summary-heading">
                 <h3>Kontaktuppgifter</h3>
-                <button type="button" class="edit-button" data-edit-step="3">Ändra <span class="sr-only">kontaktuppgifter</span></button>
+                <button type="button" class="button button-secondary button-small" data-edit-step="3">Ändra <span class="sr-only">kontaktuppgifter</span></button>
               </div>
               <dl id="summaryContact"></dl>
             </article>
             <article class="summary-card summary-price-card">
               <div class="summary-heading">
                 <h3>Pris</h3>
-                <button type="button" class="edit-button" data-edit-step="2">Ändra <span class="sr-only">prisval</span></button>
+                <button type="button" class="button button-secondary button-small" data-edit-step="2">Ändra <span class="sr-only">prisval</span></button>
               </div>
               <div id="summaryPrice"></div>
             </article>
@@ -534,7 +558,7 @@
             <strong>Det här händer efter att du skickat bokningen</strong>
             <ol>
               <li>Vi skickar en personlig bekräftelselänk till din e-post.</li>
-              <li>Du öppnar länken inom 24 timmar för att bekräfta och reservera dagen.</li>
+              <li>Du öppnar länken inom 24 timmar för att bekräfta ditt besök.</li>
               <li>På bekräftelsesidan kan du ladda ner en kalenderfil och, om du valt RUT, öppna det säkra RUT-formuläret.</li>
               <li>Vi putsar fönstren och skickar Swishuppgifterna efter utfört arbete.</li>
             </ol>
@@ -542,7 +566,7 @@
 
           <div class="confirmation-note preparation-note" role="note">
             <strong>Förbered alla fönster innan vi kommer</strong>
-            <p>Töm fönsterbrädorna helt och flytta undan sådant som blockerar, så att samtliga fönster är fria, åtkomliga och går att öppna.</p>
+            <p>Töm fönsterbrädorna helt och flytta undan sådant som blockerar, så att samtliga fönster är fria och åtkomliga.</p>
           </div>
 
           <div class="step-actions">

@@ -1627,3 +1627,35 @@ body.booking-page :focus-visible {
 /* Prevent text zoom on mobile while keeping the booking steps unchanged. */
 .field input, .field select, .field textarea, .discount-row input { font-size: 1rem; }
 body.booking-page h1, body.booking-page h2 { text-wrap: balance; }
+
+/* Shared customer form controls: the same cards and buttons across every step. */
+.visit-details {
+  display: grid;
+  gap: 18px;
+}
+.visit-details > h3 { margin: 0; }
+#windowOpeningGroup .choice-card:last-child { grid-column: 1 / -1; }
+.booking-photo-field {
+  padding: 18px;
+  border: 1px solid #d5e7ef;
+  border-radius: 16px;
+  background: #f9fcfd;
+}
+.booking-photo-field input[type="file"] { background: #fff; padding: 10px; }
+.booking-photo-field input[type="file"]::file-selector-button {
+  min-height: 44px;
+  margin-right: 12px;
+  border: 1px solid var(--booking-border);
+  border-radius: 12px;
+  padding: 10px 14px;
+  color: var(--booking-blue-dark);
+  background: #edf7fb;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.photo-actions { margin-top: 10px; }
+.button.button-small { min-height: 40px; padding: 8px 13px; font-size: .9rem; }
+.booking-availability-message [data-day-pairs] { font-weight: 800; }
+
+.booking-step .step-heading h2 { scroll-margin-top: 130px; }
