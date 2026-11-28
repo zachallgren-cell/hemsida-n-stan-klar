@@ -8,6 +8,7 @@
     const endpoint = options.endpoint;
     const anonKey = options.anonKey;
     let authorized = false;
+    let planning = null;
     let bookings = [];
     let staff = [];
     let jobs = [];
@@ -152,16 +153,32 @@
 
     function renderWorkforce() {
       const jobBookingIds = new Set(jobs.map((job) => String(job.booking_id)));
-      const today = new Date().toISOString().slice(0, 10);
+      const today = window.bergaStaffPlanning.localDay(new Date());
       const unplanned = bookings.filter((booking) => ['pending', 'confirmed'].includes(String(booking.status)) && booking.booking_date >= today && !jobBookingIds.has(String(booking.id)));
       const source = byId('unplannedBookingsList');
       if (source) {
         source.innerHTML = unplanned.length ? unplanned.map((booking) => `<article class="workforce-booking-row" data-booking-id="${escapeHtml(booking.id)}">
-          <div><strong>${escapeHtml(booking.customer_name || 'Kund')}</strong><span>${escapeHtml(formatDate(booking.booking_date))} · ${escapeHtml(booking.booking_time || 'Tid saknas')} · ${escapeHtml(booking.address || '')}</span></div>
-          <label>Minuter<input class="job-estimated-minutes" type="number" min="1" max="1440" step="1" placeholder="Tidsunderlag saknas"></label>
-          <label>Personal<input class="job-required-staff" type="number" min="1" max="20" value="1"></label>
-          <label>Checklista<select class="job-template-select">${templateOptions()}</select></label>
-          <button type="button" class="button button-primary action-create-staff-job">Skapa pass</button>
+          <details class="shift-setup">
+            <summary>
+              <span class="shift-booking"><strong>${escapeHtml(booking.customer_name || 'Kund')}</strong>
+                <span>${escapeHtml(formatDate(booking.booking_date))} · ${escapeHtml(booking.booking_time?.slice(0, 5) || 'Tid saknas')}${booking.address ? ' · ' + escapeHtml(booking.address) : ''}</span>
+              </span>
+              <span class="shift-open-label">Planera pass</span>
+            </summary>
+            <div class="shift-fields">
+              <div class="shift-inputs">
+                <label>Putsare<input class="job-required-staff" type="number" min="1" max="20" required value="1"></label>
+                <label>Tid på plats (min)<input class="job-estimated-minutes" type="number" min="1" max="1440" required></label>
+                <label>Restid före ankomst (min)<input class="job-travel-minutes" type="number" min="0" max="1440" required></label>
+                <label>Checklista<select class="job-template-select">${templateOptions()}</select></label>
+              </div>
+              <p class="shift-proposal" role="status"></p>
+              <div class="shift-footer">
+                <p class="shift-total" aria-live="polite"></p>
+                <button type="button" class="button button-primary action-create-staff-job">Skapa pass</button>
+              </div>
+            </div>
+          </details>
         </article>`).join('') : '<div class="empty-state">Alla kommande bekräftade bokningar har ett personalpass.</div>';
       }
 
@@ -175,12 +192,15 @@
         const availableStaff = activeStaff.filter((member) => !assignedIds.has(member.user_id));
         const people = jobAssignments.map((assignment) => {
           const member = staffById.get(String(assignment.staff_user_id));
-          return `<span class="assigned-person">${escapeHtml(member?.display_name || 'Okänd')} · ${escapeHtml(assignment.status)}${assignment.status !== 'completed' ? `<button type="button" class="action-release-assignment" data-staff-id="${escapeHtml(assignment.staff_user_id)}" aria-label="Ta bort ${escapeHtml(member?.display_name || 'personal')}">×</button>` : ''}</span>`;
+          return `<span class="assigned-person">${escapeHtml(member?.display_name || 'Okänd')} · ${escapeHtml(Object.hasOwn(assignment, 'confirmed_at') ? window.bergaStaffPlanning.label(assignment) : 'Tilldelad')}${assignment.status !== 'completed' ? `<button type="button" class="action-release-assignment" data-staff-id="${escapeHtml(assignment.staff_user_id)}" aria-label="Ta bort ${escapeHtml(member?.display_name || 'personal')}">×</button>` : ''}</span>`;
         }).join('');
+        const hasAcknowledgements = planning?.hasData() || jobAssignments.some(a => Object.hasOwn(a, 'confirmed_at'));
+        const needsConfirmation = hasAcknowledgements && !['completed', 'cancelled'].includes(job.status) && window.bergaStaffPlanning.localDay(job.scheduled_start) <= window.bergaStaffPlanning.addDay(today, 14) && window.bergaStaffPlanning.localDay(job.scheduled_start) >= today && jobAssignments.filter(a => a.confirmed_at).length < job.required_staff;
         const statusLabel = { draft: 'Utkast', open: 'Öppet', fully_staffed: 'Fullbemannat', in_progress: 'Pågår', completed: 'Slutfört', cancelled: 'Avbrutet' }[job.status] || job.status;
         return `<article class="workforce-job-card" data-job-id="${escapeHtml(job.id)}">
           <div class="workforce-job-heading"><div><strong>${escapeHtml(job.customer_name || 'Kund')}</strong><span>${escapeHtml(formatDateTime(job.scheduled_start))} · ${escapeHtml(job.service_label)} · ${escapeHtml(job.area_label || '')}</span></div><span class="badge ${job.status === 'completed' ? 'completed' : job.status === 'cancelled' ? 'cancelled' : job.status === 'fully_staffed' ? 'confirmed' : 'pending'}">${escapeHtml(statusLabel)}</span></div>
-          <div class="workforce-job-facts"><span>${jobAssignments.length}/${job.required_staff} personal</span><span>${job.estimated_minutes ? Math.round(job.estimated_minutes / 60 * 10) / 10 + ' tim registrerat' : 'Tidsunderlag saknas'}</span><span>${formatMoney(job.commission_base_ex_vat_ore * job.commission_rate_basis_points / 10000)} provisionspott</span></div>
+          ${needsConfirmation ? '<p class="planning-warning">Saknar bekräftad bemanning inom två veckor</p>' : ''}
+          <div class="workforce-job-facts"><span>${jobAssignments.length}/${job.required_staff} tilldelade${hasAcknowledgements ? ` · ${jobAssignments.filter(a => a.confirmed_at).length}/${job.required_staff} bekräftade` : ''}</span><span>${job.estimated_minutes ? Math.round(job.estimated_minutes / 60 * 10) / 10 + ' tim på plats' : 'Tidsunderlag saknas'}</span>${job.travel_minutes != null ? `<span>${job.travel_minutes} min resa</span>` : ''}<span>${formatMoney(job.commission_base_ex_vat_ore * job.commission_rate_basis_points / 10000)} provisionspott</span></div>
           <div class="assigned-people">${people || '<span class="muted-copy">Ingen tilldelad</span>'}</div>
           <details class="memory-shell" data-job-knowledge><summary>Kunskap och erfarenheter</summary><div data-job-memory></div></details>
           <div class="workforce-job-actions">
@@ -302,6 +322,7 @@
     }
 
     async function refresh() {
+      await planning?.refresh();
       loaded = false;
       await fetchAll(true);
     }
@@ -338,20 +359,94 @@
       catch (error) { setMessage('staffAdminMessage', readableError(error), 'error'); button.disabled = false; }
     });
 
+    function updateShiftTotal(row) {
+      const onsite = row.querySelector('.job-estimated-minutes').value;
+      const travel = row.querySelector('.job-travel-minutes').value;
+      row.querySelector('.shift-total').textContent = row.dataset.legacyShift ? '' : onsite && travel
+        ? `Total passlängd: ${Number(onsite) + Number(travel)} min`
+        : 'Ange platstid och restid. Skriv 0 om ingen restid behövs.';
+    }
+
+    const proposalRequests = new WeakMap();
+    async function proposeShift(row, initial = false) {
+      const request = Symbol();
+      proposalRequests.set(row, request);
+      const note = row.querySelector('.shift-proposal');
+      const people = row.querySelector('.job-required-staff');
+      const onsite = row.querySelector('.job-estimated-minutes');
+      const travel = row.querySelector('.job-travel-minutes');
+      note.textContent = 'Hämtar tidsförslag…';
+      try {
+        const proposal = await rpc('admin_staff_shift_proposal', {
+          p_booking_id: row.dataset.bookingId,
+          p_people: initial ? null : Number(people.value)
+        });
+        if (!row.isConnected || proposalRequests.get(row) !== request) return;
+        if (initial && !people.dataset.edited) people.value = proposal.people;
+        if (!onsite.dataset.edited) onsite.value = proposal.onsite ?? '';
+        if (!travel.dataset.edited) travel.value = proposal.travel ?? '';
+        note.textContent = [
+          proposal.onsiteSource || 'Platstid saknar tillräckligt underlag.',
+          proposal.travelSource || 'Restid saknar verifierat underlag.'
+        ].join(' · ');
+        updateShiftTotal(row);
+      } catch (error) {
+        if (proposalRequests.get(row) !== request) return;
+        if (['PGRST202', '42883'].includes(error.code)) {
+          row.dataset.legacyShift = 'true';
+          travel.closest('label').hidden = true;
+          travel.required = false;
+          note.textContent = 'Ange passets längd i minuter.';
+          updateShiftTotal(row);
+        } else note.textContent = readableError(error);
+      }
+    }
+
+    const unplanned = byId('unplannedBookingsList');
+    unplanned?.addEventListener('toggle', (event) => {
+      const details = event.target;
+      if (!details.matches('.shift-setup[open]') || details.dataset.loaded) return;
+      details.dataset.loaded = 'true';
+      void proposeShift(details.closest('[data-booking-id]'), true);
+    }, true);
+    unplanned?.addEventListener('input', (event) => {
+      const input = event.target;
+      if (!input.matches('.job-required-staff, .job-estimated-minutes, .job-travel-minutes')) return;
+      const row = input.closest('[data-booking-id]');
+      input.dataset.edited = 'true';
+      if (input.matches('.job-required-staff')) {
+        proposalRequests.delete(row);
+        const onsite = row.querySelector('.job-estimated-minutes');
+        if (!onsite.dataset.edited) onsite.value = '';
+        if (input.checkValidity() && !row.dataset.legacyShift) void proposeShift(row);
+      }
+      updateShiftTotal(row);
+    });
+
     byId('unplannedBookingsList')?.addEventListener('click', async (event) => {
       const button = event.target.closest('.action-create-staff-job');
       const row = event.target.closest('[data-booking-id]');
       if (!button || !row) return;
+      const inputs = [...row.querySelectorAll('input')];
+      if (inputs.some(input => !input.reportValidity())) return;
       button.disabled = true;
       try {
-        await rpc('admin_upsert_staff_job_from_booking', {
+        if (row.dataset.legacyShift) {
+          await rpc('admin_upsert_staff_job_from_booking', {
+            p_booking_id: row.dataset.bookingId,
+            p_scheduled_start: null,
+            p_estimated_minutes: Number(row.querySelector('.job-estimated-minutes').value),
+            p_required_staff: Number(row.querySelector('.job-required-staff').value),
+            p_checklist_template_id: row.querySelector('.job-template-select').value || null
+          });
+        } else await rpc('admin_create_staff_shift', {
           p_booking_id: row.dataset.bookingId,
-          p_scheduled_start: null,
-          p_estimated_minutes: (row.querySelector('.job-estimated-minutes').value ? Number(row.querySelector('.job-estimated-minutes').value) : null),
-          p_required_staff: Number(row.querySelector('.job-required-staff').value),
-          p_checklist_template_id: row.querySelector('.job-template-select').value || null
+          p_onsite: Number(row.querySelector('.job-estimated-minutes').value),
+          p_travel: Number(row.querySelector('.job-travel-minutes').value),
+          p_people: Number(row.querySelector('.job-required-staff').value),
+          p_template: row.querySelector('.job-template-select').value || null
         });
-        setMessage('workforceAdminMessage', 'Passet är skapat och öppet för paxning.', 'success');
+        setMessage('workforceAdminMessage', 'Passet är skapat. Du kan nu tilldela det i planeringskalendern.', 'success');
         await refresh();
       } catch (error) { setMessage('workforceAdminMessage', readableError(error), 'error'); button.disabled = false; }
     });
@@ -449,6 +544,8 @@
     return {
       setAuthorized(value) {
         authorized = Boolean(value);
+        if (authorized && !planning && byId('adminStaffPlanning') && window.bergaStaffPlanning) planning = window.bergaStaffPlanning.mount({element: byId('adminStaffPlanning'), client, planner: true, onChange: () => fetchAll(true)});
+        if (!authorized) { planning?.clear(); planning = null; }
         if (!authorized) {
           loaded = false;
           staff = []; jobs = []; assignments = []; templates = []; templateItems = []; timeEntries = []; commissions = []; costs = []; events = [];
@@ -461,6 +558,7 @@
       async load(view) {
         if (!authorized) return;
         if (view === 'overview' || WORKFORCE_VIEWS.has(view)) await fetchAll();
+        if (view === 'workforce') { await planning?.refresh(); renderWorkforce(); }
       },
       refresh
     };

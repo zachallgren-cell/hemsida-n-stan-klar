@@ -58,7 +58,8 @@ test('adminen har arbetsytor för personal, bemanning och jobbekonomi', async ()
   for (const view of ['workforce', 'staff', 'checklists', 'staffFinance']) {
     assert.match(html, new RegExp(`data-admin-view="${view}"`));
   }
-  assert.match(js, /admin_upsert_staff_job_from_booking/);
+  assert.match(js, /admin_staff_shift_proposal/);
+  assert.match(js, /admin_create_staff_shift/);
   assert.match(js, /admin_set_staff_commission_status/);
   assert.match(js, /Täckningsbidrag/);
   assert.match(js, /payroll_oncost/);

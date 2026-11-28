@@ -64,3 +64,71 @@
   .job-economy-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .job-cost-form { grid-template-columns: 1fr; }
 }
+
+.workforce-booking-row:has(.shift-setup) {
+  display: block;
+  padding: 0;
+  border-color: var(--admin-line, #dce4df);
+  background: var(--admin-surface-subtle, #fff);
+}
+.shift-setup > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  min-height: 44px;
+  padding: .8rem 1rem;
+  list-style: none;
+  cursor: pointer;
+}
+.shift-setup > summary::-webkit-details-marker { display: none; }
+.shift-booking { display: grid; gap: .25rem; min-width: 0; }
+.shift-booking > span { color: var(--admin-muted, #456253); font-size: .82rem; overflow-wrap: anywhere; }
+.shift-open-label { flex: 0 0 auto; color: var(--admin-primary-dark, #1c5440); font-size: .85rem; font-weight: 700; }
+.shift-open-label::after { content: ' +'; }
+.shift-setup[open] .shift-open-label::after { content: ' −'; }
+.shift-fields { padding: 1rem; border-top: 1px solid var(--admin-line, #dce4df); }
+.shift-inputs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: .75rem; }
+.shift-inputs input, .shift-inputs select {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--admin-line, #b9cec2);
+  font-size: 1rem;
+}
+.shift-proposal { margin: .75rem 0; color: var(--admin-muted, #456253); font-size: .8rem; }
+.shift-proposal:empty { display: none; }
+.shift-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  margin-top: .85rem;
+  padding: .65rem .8rem;
+  border-radius: .55rem;
+  background: var(--admin-primary-soft, #edf6ef);
+}
+.shift-total { margin: 0; font-size: .9rem; font-weight: 700; }
+.shift-footer .button {
+  min-height: 44px;
+  padding: .55rem .9rem;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  background: var(--admin-primary-dark, #205740);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.shift-footer .button:disabled { opacity: .6; cursor: default; }
+@media (max-width: 680px) {
+  .shift-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shift-setup > summary, .shift-fields { padding-inline: .75rem; }
+}
+@media (max-width: 400px) {
+  .shift-open-label { max-width: 6rem; text-align: right; }
+  .shift-footer .button { width: 100%; }
+}
+
+.shift-inputs [hidden], .shift-total:empty { display: none; }

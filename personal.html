@@ -6,11 +6,13 @@
   <title>Personal | Berga Fönsterputs</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://xeyippgcoqfskcmqzazx.supabase.co wss://xeyippgcoqfskcmqzazx.supabase.co; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://xeyippgcoqfskcmqzazx.supabase.co wss://xeyippgcoqfskcmqzazx.supabase.co; img-src 'self' data: https://xeyippgcoqfskcmqzazx.supabase.co; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
   <link rel="apple-touch-icon" sizes="192x192" href="/favicon-192.png">
   <link rel="manifest" href="/site.webmanifest">
-  <link rel="stylesheet" href="personal.css?v=20260903">
+  <link rel="stylesheet" href="personal.css?v=20261128b">
+  <link rel="stylesheet" href="work-order.css?v=20261026">
+  <link rel="stylesheet" href="staff-planning.css?v=20261128">
 </head>
 <body>
   <header class="staff-header">
@@ -53,22 +55,30 @@
         <button type="button" class="secondary-button" id="staffRefresh">Uppdatera</button>
       </div>
 
-      <section class="staff-summary" aria-label="Min sammanfattning">
-        <article><span>Kommande pass</span><strong id="staffUpcomingCount">0</strong></article>
-        <article><span>Intjänad provision</span><strong id="staffEarnedCommission">0 kr</strong></article>
-        <article><span>Arbetad tid</span><strong id="staffWorkedTime">0 tim</strong></article>
-      </section>
-
-      <p><a class="secondary-button" href="handbok.html">Bergahandboken – rutiner och stöd i jobbet</a></p>
       <nav class="staff-tabs" aria-label="Personalvyer">
-        <button type="button" class="is-active" data-staff-view="today">I dag</button>
+        <button type="button" class="is-active" aria-current="true" data-staff-view="mine">Mina pass</button>
+        <button type="button" data-staff-view="availability">Min tillgänglighet</button>
         <button type="button" data-staff-view="available">Lediga pass</button>
-        <button type="button" data-staff-view="mine">Mina jobb</button>
         <button type="button" data-staff-view="history">Historik</button>
       </nav>
 
       <p class="status-message" id="staffAppMessage" role="status" aria-live="polite"></p>
-      <div class="staff-job-list" id="staffJobList"></div>
+      <h2 id="staffListHeading">Mina pass</h2>
+      <details id="staffNoticePanel" class="staff-notice-panel" hidden>
+        <summary id="staffNoticeSummary">Aviseringar</summary>
+        <div id="staffNotices" class="planning-notices"></div>
+      </details>
+      <div class="staff-job-list" id="staffJobList" aria-labelledby="staffListHeading"></div>
+      <div id="staffPlanning" hidden></div>
+      <details class="staff-extras">
+        <summary>Min tid, provision och handbok</summary>
+        <section class="staff-summary" aria-label="Min sammanfattning">
+        <article><span>Kommande pass</span><strong id="staffUpcomingCount">0</strong></article>
+        <article><span>Intjänad provision</span><strong id="staffEarnedCommission">0 kr</strong></article>
+        <article><span>Arbetad tid</span><strong id="staffWorkedTime">0 tim</strong></article>
+      </section>
+        <p><a href="handbok.html">Bergahandboken</a></p>
+      </details>
     </section>
   </main>
 
@@ -81,6 +91,8 @@
   </dialog>
 
   <script src="vendor/supabase-js-2.110.1.umd.min.js" integrity="sha384-baNpjjkY1KK3WRj5l8Fkp2P/pd/wQ4dXsejAvxqNeBEugKB7WLjHXreLejokZekT" crossorigin="anonymous"></script>
-  <script src="personal.js?v=20260903" defer></script>
+  <script src="work-order.js?v=20261026"></script>
+  <script src="staff-planning.js?v=20261128-duration"></script>
+  <script src="personal.js?v=20261128-duration" defer></script>
 </body>
 </html>

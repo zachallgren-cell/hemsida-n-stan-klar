@@ -118,3 +118,35 @@ input, select, textarea { font-size: 1rem; accent-color: var(--staff-primary); }
 .secondary-button:hover:not(:disabled), .staff-link-button:hover:not(:disabled) { background: var(--staff-primary-soft); border-color: #a9cbdc; }
 .auth-card h1, .staff-welcome h1 { line-height: 1.15; text-wrap: balance; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+
+.staff-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-inline: 0; }
+.staff-tabs button { min-height: 44px; min-width: 0; }
+.staff-app .status-message:empty { display: none; }
+.staff-app #staffListHeading { margin: 1rem 0 .65rem; }
+.staff-pass-group { display: grid; gap: .6rem; }
+.staff-pass-group h3 { margin: .4rem 0 0; font-size: .95rem; }
+.staff-pass .staff-job-card { grid-template-columns: minmax(0, 1fr) auto; }
+.staff-pass .staff-job-copy > * { white-space: normal; overflow-wrap: anywhere; }
+.staff-pass .staff-pass-time { font-size: .88rem; color: var(--staff-ink); }
+.staff-pass-time::first-letter { text-transform: uppercase; }
+.staff-pass .staff-pass-status { display: inline-block; padding: .25rem .55rem; border-radius: .5rem; background: var(--staff-primary-soft); color: var(--staff-primary-dark); font-weight: 700; }
+.staff-pass .staff-pass-status[data-tone="pending"] { background: var(--staff-warning-soft); color: var(--staff-warning); }
+.staff-pass .staff-pass-status[data-tone="confirmed"] { background: var(--staff-success-soft); color: var(--staff-success); }
+.staff-pass .staff-pass-conflict { color: var(--staff-warning); font-weight: 700; }
+.staff-pass-action { color: var(--staff-primary-dark); font-size: .85rem; font-weight: 750; }
+.staff-extras { margin-top: 1.25rem; }
+.staff-extras summary { cursor: pointer; padding: .7rem 0; }
+.staff-app .planning-shell { margin-top: 0; }
+.staff-app .planning-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.staff-app .planning-controls > strong { grid-column: 1 / -1; grid-row: 1; }
+.staff-app .planning-day summary { padding-block: .65rem; }
+.job-section [data-job-action="confirm"] { display: block; margin-top: .55rem; }
+@media (max-width: 540px) {
+  .staff-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); position: static; }
+  .staff-pass .staff-job-card { grid-template-columns: 1fr; gap: .65rem; }
+  .staff-pass-action { border-top: 1px solid var(--staff-line); padding-top: .6rem; }
+}
+.staff-notice-panel { margin-bottom: .65rem; }
+.staff-notice-panel summary { cursor: pointer; padding: .6rem .8rem; border: 1px solid var(--staff-line); border-radius: .6rem; background: #fff; color: var(--staff-primary-dark); font-weight: 700; }
+.staff-notice-panel .planning-notices { margin: .4rem 0 0; }
+.staff-notice-panel .task-item { margin: 0; }

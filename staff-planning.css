@@ -1,0 +1,25 @@
+.planning-shell{margin:1.5rem 0;padding:1.25rem;border:1px solid #dce4df;border-radius:16px;background:#fff;color:#1c382d}.planning-heading,.planning-controls{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}.planning-heading h2{margin:0}.planning-heading p{max-width:65ch}.planning-shell button{cursor:pointer;padding:.55rem .8rem;border:1px solid #b9cec2;border-radius:8px;background:#f0f7f2;color:#163d2d;font:inherit}.planning-shell button:disabled{opacity:.5;cursor:default}.planning-shell input,.planning-shell select{font:inherit;max-width:100%;padding:.4rem;border:1px solid #b9cec2;border-radius:6px}.planning-shell label{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}.planning-shell form{display:flex;gap:.65rem;flex-wrap:wrap;align-items:end;margin:.75rem 0}.planning-shell [hidden]{display:none!important}.planning-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:1rem}.planning-day{border:1px solid #dce4df;border-radius:10px;padding:1rem;min-width:0}.planning-day h3{margin:0 0 .75rem;text-transform:capitalize}.planning-availability>div{display:flex;flex-direction:column;gap:.3rem;margin-bottom:.65rem}.planning-block{background:#fff1e6;padding:.4rem;border-radius:5px;display:flex;align-items:center;justify-content:space-between;gap:.5rem}.planning-job{border:1px solid #c9dbd0;border-left:4px solid #559071;padding:.8rem;margin-top:.8rem;border-radius:6px;display:flex;flex-direction:column;gap:.5rem;overflow-wrap:anywhere}.planning-alert{border-left-color:#bb6426}.planning-warning{color:#814316;margin:.2rem 0}.planning-person{display:flex;flex-direction:column;align-items:start;gap:.4rem}.planning-notices:empty{display:none}.planning-notices{padding:.75rem;background:#eef6ee;border-radius:8px;margin-bottom:1rem}.planning-notices .task-item{padding:.4rem 0}.planning-shell summary{cursor:pointer}.planning-shell :focus-visible{outline:3px solid #147447;outline-offset:3px}@media(max-width:700px){.planning-days{grid-template-columns:1fr}.planning-shell{padding:.75rem}.planning-controls strong{width:100%;order:-1}}
+
+.planning-shell input[type="checkbox"]{width:1.2rem;min-height:1.2rem;height:1.2rem;flex:0 0 auto}.planning-shell button{min-height:44px}.staff-job-copy .staff-job-status{white-space:normal;color:var(--staff-primary-dark);font-weight:700}
+
+.planning-admin .planning-job-heading { display: grid; gap: .15rem; }
+.planning-admin .planning-job-clock { font-size: 1.06rem; font-variant-numeric: tabular-nums; }
+.planning-admin .planning-job-timing { display: flex; flex-wrap: wrap; gap: .3rem; font-size: .8rem; }
+.planning-admin .planning-job-timing > span { padding: .25rem .45rem; border-radius: .35rem; background: #edf5ef; }
+.planning-admin .planning-person { padding-top: .55rem; border-top: 1px solid #e1ebe4; }
+.planning-admin .planning-person-status { font-size: .87rem; font-weight: 650; }
+.planning-admin .planning-person-status[data-confirmed="true"] { color: #1b6242; }
+.planning-admin [data-plan-assign] { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; margin: .5rem 0 0; }
+.planning-admin [data-plan-assign] label, .planning-admin [data-plan-time] label { display: grid; min-width: 0; gap: .25rem; font-size: .84rem; }
+.planning-admin input, .planning-admin select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; font-size: 1rem; }
+.planning-admin [data-plan-assign] button { background: #205740; color: #fff; }
+.planning-admin .planning-job summary { padding-block: .45rem; font-size: .85rem; }
+.planning-admin [data-plan-time] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.planning-admin [data-plan-time] p, .planning-admin [data-plan-time] button { grid-column: 1 / -1; }
+.planning-admin [data-plan-time] p { margin: 0; font-size: .8rem; }
+@media (max-width: 520px) {
+  .planning-admin .planning-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
+  .planning-admin .planning-controls strong, .planning-admin .planning-controls label { grid-column: 1 / -1; }
+  .planning-admin .planning-day { padding: .65rem; }
+  .planning-admin [data-plan-assign] { grid-template-columns: minmax(0, 1fr); }
+}
