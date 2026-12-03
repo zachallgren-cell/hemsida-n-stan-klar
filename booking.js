@@ -20,6 +20,9 @@
     const stored = JSON.parse(sessionStorage.getItem('bergaInquiryBooking') || 'null');
     if (inquiryId && stored?.inquiry?.id === inquiryId && stored.token) activeInquiry = stored;
   } catch { /* A missing session must never create an unlinked booking. */ }
+  let personalReferralToken = new URL(window.location.href).searchParams.get('tips') || '';
+  let referralPreview = {email: '', amount: 0, kind: null};
+  let referralPreviewRequest = 0;
   const REBOOK_KEY = 'bergaRebookPrefill';
   const INVITATION_SESSION_KEY = 'bergaBookingInvitationToken';
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
@@ -363,6 +366,7 @@
       const body = await response.json().catch(() => ({}));
       if (!response.ok || !body.active) throw new Error(body.error || 'Inbjudningslänken kunde inte öppnas.');
 
+      if (/^[0-9a-f-]{36}$/i.test(body.referralToken || '')) personalReferralToken = body.referralToken;
       activeInvitation = {
         date: String(body.date || ''),
         invitationType: String(body.invitationType || 'reserved_date'),
@@ -1001,7 +1005,8 @@
   }
 
   function getDiscountAmount(originalPrice) {
-    if (!appliedDiscount || !Number.isFinite(originalPrice)) return 0;
+    if (!Number.isFinite(originalPrice)) return 0;
+    if (!appliedDiscount) return Math.min(referralPreview.email === byId('email').value.trim().toLowerCase() ? referralPreview.amount : 0, Math.max(originalPrice - 1, 0));
     const amount = appliedDiscount.discountType === 'percentage'
       ? Math.round(originalPrice * appliedDiscount.discountValue / 100)
       : appliedDiscount.discountValue;
@@ -1073,10 +1078,16 @@
     if (appliedDiscount) {
       discountCodeStatus.textContent = `Rabattkod använd på arbetsandelen: −${formatSek(discountedPrice.discountAmount)}.`;
       discountCodeStatus.className = 'discount-status is-success';
+    } else if (referralPreview.amount > 0) {
+      discountCodeStatus.textContent = referralPreview.kind === 'welcome' ? '200 kr välkomstrabatt via tipslänken på din första bokning. Rabatten kontrolleras mot din mejladress.' : '200 kr tipsrabatt används automatiskt på arbetsandelen.';
+      discountCodeStatus.className = 'discount-status is-success';
+    } else if (!discountCodeInput.value.trim()) {
+      discountCodeStatus.textContent = '';
+      discountCodeStatus.className = 'discount-status';
     }
 
     if (!estimate.housingTypeLabel || !estimate.rutChoiceSelected || !estimate.serviceScopeValue || !estimate.transportType) {
-      livePriceValue.textContent = 'Från 949 kr';
+      livePriceValue.textContent = `Från ${formatSek(949 - getDiscountAmount(BASE_LABOR_PRICE_AFTER_RUT))}`;
       livePriceLabel.textContent = 'Pris efter RUT-avdrag';
       livePriceText.textContent = 'Gör dina val så ser du ditt uppskattade totalpris direkt.';
       laborCostLabel.textContent = 'Arbetskostnad före RUT';
@@ -1115,7 +1126,7 @@
     }
     if (estimate.transportCost > 0) parts.push(`transport ${formatSek(estimate.transportCost)}`);
     if (discountedPrice.discountAmount > 0) {
-      parts.push(`rabattkod ${appliedDiscount.code}: −${formatSek(discountedPrice.discountAmount)} på din arbetsandel`);
+      parts.push(`${appliedDiscount ? 'rabattkod '+appliedDiscount.code : referralPreview.kind === 'welcome' ? 'välkomstrabatt' : 'tipsrabatt'}: −${formatSek(discountedPrice.discountAmount)} på din arbetsandel`);
     }
     const rutText = estimate.usesRut
       ? `RUT-avdrag −${formatSek(discountedPrice.rutDeduction)}`
@@ -1322,7 +1333,26 @@
     return true;
   }
 
+  async function refreshReferralPreview() {
+    const request = ++referralPreviewRequest;
+    const email = byId('email').value.trim().toLowerCase();
+    referralPreview = {email, amount: 0, kind: null};
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
+    if (!email && !personalReferralToken) return;
+    try {
+      const response = await fetch(VALIDATE_DISCOUNT_URL, {method:'POST',headers:{apikey:SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({referralPreview:true,email,referralToken:personalReferralToken})});
+      if (!response.ok) return;
+      const result = await response.json();
+      if (request !== referralPreviewRequest || email !== byId('email').value.trim().toLowerCase()) return;
+      referralPreview = {email,amount:result.amount === 200 ? 200 : 0,kind:result.kind};
+      updateLivePrice();
+      if (currentStep === 4) updateSummary();
+    } catch { /* The authoritative booking transaction checks the credit again. */ }
+  }
+  byId('email').addEventListener('change', refreshReferralPreview);
+
   function showStep(step, shouldFocus = true) {
+    if (Number(step) === 4) void refreshReferralPreview();
     const safeStep = Math.max(1, Math.min(4, Number(step) || 1));
     currentStep = safeStep;
     const flow=capacity?.enabled?[2,3,1,4]:[1,2,3,4];
@@ -1460,7 +1490,7 @@
     appendSummaryRow(details, 'Transport', formatSek(estimate.transportCost));
     appendSummaryRow(details, 'RUT-avdrag', discountedPrice.rutDeduction ? `−${formatSek(discountedPrice.rutDeduction)}` : formatSek(0));
     if (discountedPrice.discountAmount > 0) {
-      appendSummaryRow(details, `Rabatt (${appliedDiscount.code})`, `${formatSek(discountedPrice.discountAmount)} (inräknad ovan)`);
+      appendSummaryRow(details, appliedDiscount ? `Rabatt (${appliedDiscount.code})` : referralPreview.kind === 'welcome' ? 'Välkomstrabatt via tipslänk' : 'Tipsrabatt', `${formatSek(discountedPrice.discountAmount)} (inräknad ovan)`);
     }
     const paymentNote = document.createElement('p');
     paymentNote.className = 'summary-payment-note';
@@ -1659,6 +1689,7 @@
       location: booking.location,
       postalCode: booking.postalCode,
       recurrenceWeeks: booking.recurrenceWeeks || null,
+      referralToken: personalReferralToken,
       rebookedFromBookingId: booking.rebookedFromBookingId || null,
       invitationToken: booking.invitationToken || null,
       inquiryToken: activeInquiry?.token || null,
@@ -1715,6 +1746,8 @@
       requiresEmailConfirmation: Boolean(createdBooking?.requiresEmailConfirmation ?? true),
       price: String(createdBooking?.price ?? booking.price),
       discountCode: createdBooking?.discountCode || booking.discountCode,
+      referralRewardApplied: Boolean(createdBooking?.referralRewardApplied),
+      referralDiscountKind: createdBooking?.referralDiscountKind || null,
       discountAmount: String(createdBooking?.discountAmount || 0),
       originalPrice: String(createdBooking?.originalPrice ?? estimate.customerPriceBeforeDiscount),
       laborCostBeforeRut: String(createdBooking?.laborCostBeforeRut ?? discountedPrice.laborCostBeforeRut),
@@ -2111,6 +2144,7 @@
     updateApartmentWindowOpeningFields();
     updateBoatFields();
     updateLivePrice();
+    void refreshReferralPreview();
     showStep(capacity?.enabled?2:1, false);
     fetchAvailability();
   }

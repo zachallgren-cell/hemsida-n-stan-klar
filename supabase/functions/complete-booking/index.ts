@@ -1,3 +1,4 @@
+import { referralLink, referralSummary } from '../_shared/referrals.ts';
 import { emailDocument } from '../_shared/email-presentation.ts';
 import {
   InvalidJsonBodyError,
@@ -595,6 +596,8 @@ Deno.serve(async (req) => {
       `
       : '';
 
+    const referral = await referralSummary(supabaseUrl, serviceRoleKey, String(booking.id));
+    const personalReferralLink = referral ? referralLink(siteUrl, referral.token) : '';
     const emailHtml = `
       <div style="margin: 0; padding: 0; background: #f3f6f8; font-family: Arial, Helvetica, sans-serif; color: #0f2638;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse; background: #f3f6f8;">
@@ -623,6 +626,7 @@ Deno.serve(async (req) => {
                   <td style="background: #ffffff; padding: 38px 42px 14px;">
                     <h1 style="margin: 0 0 12px; color: #0f2638; font-size:30px; line-height: 1.16; font-weight: 800;">Tack! Fönsterputsningen är klar</h1>
                     <p style="margin: 0 0 8px; color: #173042; font-size: 17px; line-height: 1.6;">Hej ${escapeHtml(booking.customer_name || '')},</p>
+                    ${personalReferralLink ? `<p style="font-size:16px;line-height:1.6">Tipsa en vän! Din vän får 200 kr rabatt direkt på sin första bokning. Du får 200 kr rabatt när vännens första puts är utförd och betald. Din personliga länk: <a href="${escapeHtml(personalReferralLink)}">${escapeHtml(personalReferralLink)}</a></p>` : ''}
                     <p style="margin: 0; color: #536574; font-size: 15px; line-height: 1.7;">Vi har nu slutfört arbetet och hoppas att du är riktigt nöjd med resultatet.</p>
                   </td>
                 </tr>
@@ -706,6 +710,7 @@ Deno.serve(async (req) => {
     `;
     const emailText = [
       `Hej ${String(booking.customer_name || '').trim()},`,
+      ...(personalReferralLink ? [`Tipsa en vän: ${personalReferralLink}. Din vän får 200 kr direkt på sin första bokning. Du får 200 kr när vännens första puts är utförd och betald.`] : []),
       '',
       'Fönsterputsningen är klar. Tack för att du valde Berga Fönsterputs!',
       '',

@@ -37,6 +37,22 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json();
+    if (body?.referralPreview === true) {
+      const email = String(body.email || '').trim().toLowerCase();
+      if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)) return jsonResponse({amount:0,kind:null});
+      const url = Deno.env.get('SUPABASE_URL');
+      const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+      if (!url || !key) return jsonResponse({error:'Rabatten kunde inte kontrolleras.'},503);
+      const headers = {apikey:key,Authorization:`Bearer ${key}`,'Content-Type':'application/json'};
+      const ip = req.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown';
+      const bytes = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`${key}:referral-preview:${ip}`));
+      const hash = Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+      const rate = await fetch(`${url}/rest/v1/rpc/consume_booking_rate_limit`,{method:'POST',headers,body:JSON.stringify({p_key_hash:hash,p_max_attempts:30,p_window_seconds:600})});
+      if (!rate.ok || await rate.json() !== true) return jsonResponse({error:'För många prisförfrågningar.'},429);
+      const result = await fetch(`${url}/rest/v1/rpc/referral_booking_preview`,{method:'POST',headers,body:JSON.stringify({p_email:email,p_referral_token:String(body.referralToken || '').slice(0,100)})});
+      if (!result.ok) return jsonResponse({error:'Rabatten kunde inte kontrolleras.'},503);
+      return jsonResponse(await result.json());
+    }
     const code = String(body?.code || '').trim().toUpperCase();
     const originalPrice = Math.round(Number(body?.originalPrice));
 

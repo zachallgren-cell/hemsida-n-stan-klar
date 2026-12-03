@@ -4,11 +4,13 @@ import { stripTypeScriptTypes } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import { readJsonWithLimit, InvalidJsonBodyError, RequestBodyTooLargeError } from '../../supabase/functions/_shared/read-json.ts';
 import { emailDocument } from '../../supabase/functions/_shared/email-presentation.ts';
+import { capacityAddress, capacityTravelHeaders } from '../../supabase/functions/_shared/capacity-travel.ts';
 export const escapeHtml = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 export async function emailModule(name, exports, extra = {}) {
   const source = await readFile(new URL(`../../supabase/functions/${name}/index.ts`, import.meta.url), 'utf8');
-  const code = stripTypeScriptTypes(source.replace(/^import\s[\s\S]*?;\n/gm, ''));
-  return runInNewContext(`${code}\n;({${exports.join(',')}})`, { emailDocument, readJsonWithLimit, InvalidJsonBodyError, RequestBodyTooLargeError, Deno:{serve(){}}, URL, Response, Headers, TextEncoder, crypto, console, fetch(){throw new Error('External calls disabled in email preview');}, ...extra });
+  const shared = (await readFile(new URL('../../supabase/functions/_shared/referrals.ts', import.meta.url), 'utf8')).replace(/^import\s[\s\S]*?;\n/gm, '').replace(/^export /gm, '');
+  const code = stripTypeScriptTypes(shared + '\n' + source.replace(/^import\s[\s\S]*?;\n/gm, ''));
+  return runInNewContext(`${code}\n;({${exports.join(',')}})`, { emailDocument, capacityAddress, capacityTravelHeaders, readJsonWithLimit, InvalidJsonBodyError, RequestBodyTooLargeError, Deno:{serve(){}}, URL, Response, Headers, TextEncoder, crypto, console, fetch(){throw new Error('External calls disabled in email preview');}, ...extra });
 }
 async function template(name, variable, values) {
   const source = await readFile(new URL(`../../supabase/functions/${name}/index.ts`, import.meta.url), 'utf8');
@@ -28,7 +30,7 @@ export async function emailFixtures() {
     customerDetailRows:tableRow,customerPriceDisplay:'1 800 kr',customerPriceLabel:'Att betala efter RUT',laborCostBeforeRutDisplay:'3 200 kr',laborCostLabel:'Arbetskostnad före RUT',materialCostDisplay:'200 kr',transportCostDisplay:'0 kr',priceBeforeRutDisplay:'3 400 kr',priceSectionTitle:'Prisöversikt',rutDeductionDisplay:'1 600 kr',rutFormSection:'<p>RUT-uppgifter lämnas via det säkra formuläret.</p>',safeOriginalPriceDisplay:'1 800 kr',appliedDiscount:false,safeDiscountCode:'',safeDiscountDisplay:''
   });
   const complete=await template('complete-booking','emailHtml',{
-    booking:row,safeLogoUrl:'/logo-compact.png',safeContactEmail:contact,isAlreadyPaid:false,
+    booking:row,personalReferralLink:'https://example.invalid/bokning.html?tips=TEST',safeLogoUrl:'/logo-compact.png',safeContactEmail:contact,isAlreadyPaid:false,
     swishPaymentSection:'<p style="color:white;">Testnummer: 123 000 00 00<br>Referens: TEST-42<br>Belopp: 1 800 kr</p>',priceAfterRutDisplay:'1 800 kr',priceRows:'<tr><td>Arbetskostnad efter RUT</td><td>1 600 kr</td></tr><tr><td>Material</td><td>200 kr</td></tr>',detailRows:tableRow,workRows:'<tr><td>12 fönster, in- och utvändigt</td></tr>',reviewSection:''
   });
   const manage=await emailModule('manage-booking',['customerEmailHtml']);

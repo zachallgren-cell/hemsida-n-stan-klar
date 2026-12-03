@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="admin-price-calculator.css?v=20260925">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1+Ivh1JIz0lRDkmq/2s/ahxlDvv8kohr9jMAfNrtdeQ='; connect-src 'self' https://xeyippgcoqfskcmqzazx.supabase.co wss://xeyippgcoqfskcmqzazx.supabase.co; img-src 'self' data: blob: https://xeyippgcoqfskcmqzazx.supabase.co; media-src 'self' https://xeyippgcoqfskcmqzazx.supabase.co; frame-src 'self' about: https://www.youtube-nocookie.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kTM2x9iP4X+SKY5SjbS895lhSxU4HF3utuGDVi4/oCM='; connect-src 'self' https://xeyippgcoqfskcmqzazx.supabase.co wss://xeyippgcoqfskcmqzazx.supabase.co; img-src 'self' data: blob: https://xeyippgcoqfskcmqzazx.supabase.co; media-src 'self' https://xeyippgcoqfskcmqzazx.supabase.co; frame-src 'self' about: https://www.youtube-nocookie.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
   <link rel="shortcut icon" href="/favicon-48.png" />
@@ -2632,6 +2632,7 @@
     }
 
     function renderCustomers() {
+      void renderReferralAdmin();
       const query = customerSearch.value.trim().toLocaleLowerCase('sv-SE');
       const today = stockholmToday();
       const inactiveBoundary = addDaysToDateString(today, -183);
@@ -2647,6 +2648,25 @@
         const actionBooking = customer.next || customer.latest;
         return `<tr data-open-booking="${escapeHtml(actionBooking.id)}" tabindex="0"><td class="primary-cell"><strong>${escapeHtml(customer.booking.customer_name || 'Namn saknas')}</strong><span>${escapeHtml(customer.booking.phone || customer.booking.email || 'Kontakt saknas')}</span></td><td>${escapeHtml(formatShortDate(customer.latest.booking_date))}</td><td>${customer.next ? escapeHtml(`${formatShortDate(customer.next.booking_date)} · ${customer.next.booking_time || ''}`) : 'Ingen'}</td><td>${customer.completed}</td><td>${escapeHtml(formatDateTime(customer.latest.payment_email_sent_at || customer.latest.reminder_sent_at || customer.latest.created_at))}</td><td><span class="badge ${getBadgeClass(actionBooking.status)}">${escapeHtml(customer.next ? getNextAction(customer.next).label : 'Planera återbokning')}</span></td></tr>`;
       }).join('')}</tbody></table>` : '<div class="empty-state">Inga kunder matchar filtret.</div>';
+    }
+
+    async function renderReferralAdmin() {
+      let panel = document.getElementById('referralAdminPanel');
+      if (!panel) { panel = document.createElement('section'); panel.id = 'referralAdminPanel'; customersList.after(panel); }
+      const [cards, rewards] = await Promise.all([
+        supabase.from('customers').select('id,display_name,email,referral_token'),
+        supabase.from('referral_rewards').select('*').order('created_at', {ascending:false})
+      ]);
+      if (cards.error || rewards.error) { panel.textContent = 'Tipsöversikten kunde inte hämtas. Kontrollera MKT-10-migration och adminbehörighet.'; return; }
+      const names = new Map((cards.data || []).map(c => [c.id,c.display_name]));
+      const rows = rewards.data || [];
+      const bookingLink = id => `<button class="button button-secondary" type="button" data-open-booking="${escapeHtml(id)}">Bokning ${escapeHtml(id)}</button>`;
+      const tips = currentBookings.filter(b => b.referred_by_customer_id);
+      panel.innerHTML = `<h2>Tips och tipsrabatter</h2><div class="data-table-wrap"><table class="admin-table"><thead><tr><th>Kundkort</th><th>Tipslänk</th><th>Kvar</th><th>Använda</th></tr></thead><tbody>${(cards.data || []).map(c => `<tr><td>${escapeHtml(c.display_name)}</td><td><a href="bokning.html?tips=${escapeHtml(c.referral_token)}">Personlig tipslänk</a></td><td>${rows.filter(r=>r.customer_id===c.id && !r.used_booking_id).length} × 200 kr</td><td>${rows.filter(r=>r.customer_id===c.id && r.used_booking_id).length} × 200 kr</td></tr>`).join('')}</tbody></table></div><h3>Tipsade bokningar</h3><div class="data-table-wrap"><table class="admin-table"><thead><tr><th>Tipsare</th><th>Bokning</th><th>Ny kund-rabatt</th><th>Utförd</th><th>Betald</th><th>Rabatt</th><th>Belöningsmejl</th></tr></thead><tbody>${tips.map(b => {
+        const reward = rows.find(r=>r.kind==='reward' && r.source_booking_id===String(b.id));
+        const mail = reward?.email_sent_at ? 'Skickat' : reward?.email_first_attempt_at && Date.now()-new Date(reward.email_first_attempt_at).getTime()>23*3600000 ? 'Kontrollera leverans manuellt' : reward ? 'Väntar på utskick' : '–';
+        return `<tr><td>${escapeHtml(names.get(b.referred_by_customer_id) || b.referred_by_customer_id)}</td><td>${bookingLink(b.id)}</td><td>${b.referral_discount_kind==='welcome' ? escapeHtml('−'+b.discount_amount+' kr') : '–'}</td><td>${b.completed_at || b.status==='completed' ? 'Ja' : 'Nej'}</td><td>${b.payment_status==='paid' || b.paid_at || b.stripe_paid_at ? 'Ja' : 'Nej'}</td><td>${reward?.used_booking_id ? 'Använd på '+bookingLink(reward.used_booking_id) : reward ? '200 kr kvar' : 'Inte kvalificerad'}</td><td>${mail}</td></tr>`;
+      }).join('')}</tbody></table></div>`;
     }
 
     function buildFollowUpTasks() {

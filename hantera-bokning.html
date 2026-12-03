@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" sizes="192x192" href="/favicon-192.png">
   <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="flow-ui.css?v=20261026">
-  <link rel="stylesheet" href="customer-portal.css?v=20261026">
+  <link rel="stylesheet" href="customer-portal.css?v=20261203-referral">
 </head>
 <body class="flow-page manage-flow">
   <a class="skip-link" href="#main-content">Hoppa till innehållet</a>
@@ -380,7 +380,7 @@
         return weeks === 8 ? 'Var 8:e vecka' : weeks === 12 ? 'Var 12:e vecka' : 'Ingen aktiv inbjudan';
       }
 
-      function renderBooking(booking) {
+      function renderBooking(booking, referral) {
         let photoSection=document.getElementById('customerPhotoUpload');
         if(!photoSection){
           photoSection=document.createElement('section');photoSection.id='customerPhotoUpload';photoSection.className='panel';
@@ -404,6 +404,36 @@
 
         setText('detailId', booking.id);
         setText('detailPrice', formatPrice(booking.price));
+        if (referral?.link) {
+          let panel = document.getElementById('referralPanel');
+          if (!panel) {
+            panel = document.createElement('section'); panel.id = 'referralPanel'; panel.className = 'panel referral-panel';
+            panel.setAttribute('aria-labelledby', 'referralTitle');
+            panel.innerHTML = `
+              <div class="referral-heading">
+                <div><h2 id="referralTitle">Tipsa en vän</h2><p class="referral-intro">Din vän får 200 kr rabatt direkt på sin första bokning. Du får 200 kr när vännens första puts är utförd och betald.</p></div>
+                <div class="referral-benefit"><strong>200 kr var</strong><span>till dig och din vän</span></div>
+              </div>
+              <label class="referral-label" for="personalReferralLink">Din personliga tipslänk</label>
+              <div class="referral-link-row">
+                <input id="personalReferralLink" type="text" readonly spellcheck="false" aria-describedby="referralCopyStatus">
+                <button type="button" class="btn referral-copy" id="copyReferralLink"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg><span class="referral-copy-label">Kopiera länk</span></button>
+              </div>
+              <p id="referralCopyStatus" class="referral-copy-status" role="status"></p>
+              <div class="referral-wallet"><div><span class="referral-wallet-label">Dina tipsrabatter</span><strong id="referralBalance" aria-live="polite"></strong></div><p id="referralBalanceHint"></p></div>
+              <p class="referral-rules">En tipsrabatt per putsning. Har du en rabattkod används den först och tipsrabatten sparas.</p>`;
+            document.getElementById('detailName').closest('section').after(panel);
+            panel.querySelector('button').addEventListener('click', async () => {
+              const input = panel.querySelector('input');
+              try { await navigator.clipboard.writeText(input.value); panel.querySelector('.referral-copy-label').textContent = 'Kopierad'; panel.querySelector('#referralCopyStatus').textContent = 'Länken är kopierad och redo att delas.'; }
+              catch { input.focus(); input.select(); panel.querySelector('.referral-copy-label').textContent = 'Kopiera manuellt'; panel.querySelector('#referralCopyStatus').textContent = 'Länken är markerad. Kopiera den från textfältet.'; }
+            });
+          }
+          panel.querySelector('input').value = referral.link;
+          const available = Number(referral.available) || 0;
+          panel.querySelector('#referralBalance').textContent = available ? `${available * 200} kr att använda` : 'Inga intjänade ännu';
+          panel.querySelector('#referralBalanceHint').textContent = available ? `${available} ${available === 1 ? 'rabatt på' : 'rabatter à'} 200 kr. En dras automatiskt per putsning.` : 'Här ser du dina intjänade tipsrabatter.';
+        }
         setText('detailName', booking.customerName);
         setText('detailContact', [booking.email, booking.phone].filter(Boolean).join(' · '));
         setText('detailAddress', [booking.address, booking.postalCode].filter(Boolean).join(', '));
@@ -480,7 +510,7 @@
         showNotice(progressMessage, 'warning');
         try {
           const data = await request(action, extra);
-          if (data.booking) renderBooking(data.booking);
+          if (data.booking) renderBooking(data.booking, data.referral);
           const result = notificationMessage(data, successMessage);
           showNotice(result.message, result.type);
           return data;
@@ -665,7 +695,7 @@
         }
         try {
           const data = await request('details');
-          renderBooking(data.booking);
+          renderBooking(data.booking, data.referral);
         } catch (error) {
           if (error?.status === 403 || error?.status === 410) {
             try { sessionStorage.removeItem(linkStorageKey); } catch { /* no-op */ }

@@ -35,6 +35,7 @@ type PaxPayload = {
   utmContent?: string;
   utmTerm?: string;
   attributionRef?: string;
+  referralToken?: string;
   landingPage?: string;
 };
 
@@ -281,7 +282,8 @@ Deno.serve(async (req) => {
       requested_period: requestedPeriod,
       service_interest: serviceInterest,
       message: message || null,
-      ...marketingFields(payload)
+      ...marketingFields(payload),
+      referral_token_input: /^[0-9a-f-]{36}$/i.test(String(payload.referralToken || '')) ? String(payload.referralToken).toLowerCase() : null
     };
 
     const insertResponse = await fetch(

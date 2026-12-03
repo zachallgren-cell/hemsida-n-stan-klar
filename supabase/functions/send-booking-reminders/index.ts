@@ -1,3 +1,4 @@
+import { deliverReferralEmails } from '../_shared/referrals.ts';
 import { emailDocument } from '../_shared/email-presentation.ts';
 const CLAIM_LIMIT = 25;
 const MAX_TOTAL_BATCH = CLAIM_LIMIT * 2;
@@ -713,7 +714,10 @@ Deno.serve(async (req) => {
     }
   }
 
-  const hasFailures = counts.claim_errors > 0
+  let referralFailed = false;
+  try { await deliverReferralEmails(config); }
+  catch { referralFailed = true; console.error('Referral reward delivery needs retry or review'); }
+  const hasFailures = referralFailed || counts.claim_errors > 0
     || counts.claim_release_errors > 0
     || counts.reminders_failed > 0
     || counts.recurrence_failed > 0;

@@ -1,3 +1,4 @@
+import { referralLink, referralSummary } from '../_shared/referrals.ts';
 import { emailDocument } from '../_shared/email-presentation.ts';
 const ALLOWED_ORIGIN = 'https://bergafonsterputs.se';
 const MAX_BODY_BYTES = 8_192;
@@ -925,7 +926,8 @@ Deno.serve(async (req) => {
     }
 
     if (payload.action === 'details') {
-      return jsonResponse({ ok: true, booking: publicBooking(before) });
+      const referral = await referralSummary(supabaseUrl, serviceRoleKey, payload.bookingId);
+      return jsonResponse({ ok: true, booking: publicBooking(before), referral: referral ? {...referral, link: referralLink(Deno.env.get('PUBLIC_SITE_URL') || 'https://bergafonsterputs.se', referral.token)} : null });
     }
 
     if (payload.action === 'prepare_rut') {

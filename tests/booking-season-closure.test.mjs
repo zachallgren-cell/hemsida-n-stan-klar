@@ -15,11 +15,11 @@ test('vanlig onlinebokning ersätts av vårpaxning medan personliga inbjudningar
   assert.match(html, /Paxa din fönsterputs till våren/);
   assert.match(html, /Vi är fullbokade för privatkunder resten av säsongen/);
   assert.match(client, /const REGULAR_BOOKING_SEASON_CLOSED = true;/);
-  assert.match(client, /if \(REGULAR_BOOKING_SEASON_CLOSED && !activeInvitation && !activeInquiry\) return false;/);
+  assert.match(client, /if \(REGULAR_BOOKING_SEASON_CLOSED && !capacity\?\.bookingOpen && !activeInvitation && !activeInquiry\) return false;/);
   assert.match(client, /regularBookingExperience\.hidden = true;/);
   assert.match(client, /regularBookingExperience\.hidden = false;/);
   assert.match(client, /paxExperience\.hidden = true;/);
   assert.match(server, /const REGULAR_BOOKING_SEASON_CLOSED = true;/);
-  assert.match(server, /if \(!invitationRecord && REGULAR_BOOKING_SEASON_CLOSED\)/);
+  assert.match(server, /if \(!invitationRecord && REGULAR_BOOKING_SEASON_CLOSED && !capacityBookingOpen && !inquiryContext\)/);
   assert.match(server, /Berga Fönsterputs är fullbokade resten av säsongen/);
 });

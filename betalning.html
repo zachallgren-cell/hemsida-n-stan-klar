@@ -293,7 +293,7 @@
     }
     if (discountCode && Number(discountAmount) > 0) {
       bookingDiscount.hidden = false;
-      bookingDiscount.textContent = `Rabattkod ${discountCode}: −${discountAmount} kr${originalPrice ? ` (ordinarie ${originalPrice} kr)` : ''}`;
+      bookingDiscount.textContent = `${confirmationValue('referralRewardApplied') === true || confirmationValue('referralRewardApplied') === 'true' ? (confirmationValue('referralDiscountKind') === 'welcome' ? 'Välkomstrabatt' : 'Tipsrabatt') : 'Rabattkod '+discountCode}: −${discountAmount} kr${originalPrice ? ` (ordinarie ${originalPrice} kr)` : ''}`;
     }
 
     const hasBookingSummary = Boolean(storedConfirmation.name && storedConfirmation.date);

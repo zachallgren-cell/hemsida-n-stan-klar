@@ -37,6 +37,7 @@
     try { trackingConsent = window.localStorage.getItem('berga_cookie_consent') === 'accepted'; } catch {}
     return {
       ...Object.fromEntries(['utmSource','utmMedium','utmCampaign','utmContent','utmTerm','referrerHost'].map(key => [key, attribution[key] || null])),
+      referralToken: new URL(window.location.href).searchParams.get('tips') || null,
       trackingConsent, attributionRef: attribution.referral || null
     };
   }

@@ -176,11 +176,18 @@ async function resolveInvitation(token: string, supabaseUrl: string, serviceRole
   const tokenHash = await sha256Hex(token);
   const now = new Date().toISOString();
   const response = await fetch(
-    `${supabaseUrl}/rest/v1/booking_invitations?select=id,email,booking_date,invitation_type,window_start,window_end,expires_at,status&token_hash=eq.${tokenHash}&status=eq.active&expires_at=gt.${encodeURIComponent(now)}&limit=1`,
+    `${supabaseUrl}/rest/v1/booking_invitations?select=id,email,booking_date,invitation_type,window_start,window_end,expires_at,status,spring_reservation_id&token_hash=eq.${tokenHash}&status=eq.active&expires_at=gt.${encodeURIComponent(now)}&limit=1`,
     { headers: serviceHeaders(serviceRoleKey) }
   );
   if (!response.ok) throw new Error('INVITATION_LOOKUP_FAILED');
   const [invitation] = await response.json();
+  if (invitation?.spring_reservation_id) {
+    const query = new URLSearchParams({select:'referral_token_input',id:`eq.${invitation.spring_reservation_id}`,limit:'1'});
+    const reservationResponse = await fetch(`${supabaseUrl}/rest/v1/spring_2027_reservations?${query}`,{headers:serviceHeaders(serviceRoleKey)});
+    if (!reservationResponse.ok) throw new Error('REFERRAL_RESERVATION_LOOKUP_FAILED');
+    const [reservation] = await reservationResponse.json();
+    invitation.referralToken = reservation?.referral_token_input || null;
+  }
   return invitation || null;
 }
 
@@ -210,6 +217,7 @@ Deno.serve(async (req) => {
       }
       return jsonResponse({
         active: true,
+        referralToken: invitation.referralToken || null,
         email: invitation.email,
         date: invitation.booking_date,
         invitationType: invitation.invitation_type,

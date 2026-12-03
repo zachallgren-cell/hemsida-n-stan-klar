@@ -54,6 +54,7 @@ type BookingPayload = {
   message?: string;
   price?: number | string;
   discountCode?: string;
+  referralToken?: string;
   consentAccepted?: boolean;
   formStartedAt?: string;
   website?: string;
@@ -631,6 +632,7 @@ Deno.serve(async (req) => {
     }
 
     let invitationRecord: {
+      spring_reservation_id?: string;
       id: number;
       email: string;
       booking_date: string | null;
@@ -645,7 +647,7 @@ Deno.serve(async (req) => {
     if (invitationToken) {
       invitationTokenHash = await sha256Hex(invitationToken);
       const invitationRes = await fetchSupabaseRows(
-        `${supabaseUrl}/rest/v1/booking_invitations?select=id,email,booking_date,invitation_type,window_start,window_end,status,expires_at&token_hash=eq.${encodeURIComponent(invitationTokenHash)}&limit=1`,
+        `${supabaseUrl}/rest/v1/booking_invitations?select=id,email,booking_date,invitation_type,window_start,window_end,status,expires_at,spring_reservation_id&token_hash=eq.${encodeURIComponent(invitationTokenHash)}&limit=1`,
         serviceRoleKey
       );
       if (!invitationRes.ok) {
@@ -784,6 +786,14 @@ Deno.serve(async (req) => {
     }
 
     }
+    let referralTokenInput = String(payload.referralToken || '').slice(0, 100);
+    if (invitationRecord?.spring_reservation_id) {
+      const reservationQuery = new URLSearchParams({select:'referral_token_input',id:`eq.${invitationRecord.spring_reservation_id}`,limit:'1'});
+      const reservationResponse = await fetch(`${supabaseUrl}/rest/v1/spring_2027_reservations?${reservationQuery}`, {headers:{apikey:serviceRoleKey,Authorization:`Bearer ${serviceRoleKey}`}});
+      if (!reservationResponse.ok) throw new Error('referral_reservation_lookup_failed');
+      const [reservation] = await reservationResponse.json();
+      referralTokenInput = reservation?.referral_token_input || referralTokenInput;
+    }
     const normalizedDiscountCode = String(payload.discountCode || '').trim().toUpperCase();
     const routeKey = Deno.env.get('BOOKING_GEOAPIFY_API_KEY');
     const travelHeaders = routeKey && payload.capacityMode === 'block'
@@ -817,8 +827,8 @@ Deno.serve(async (req) => {
       }
     }
 
-    const customerDiscountAmount = appliedDiscount?.discount_amount || 0;
-    const finalizedPrice = applyCustomerLaborDiscount(priceBreakdown, customerDiscountAmount);
+    let customerDiscountAmount = appliedDiscount?.discount_amount || 0;
+    let finalizedPrice = applyCustomerLaborDiscount(priceBreakdown, customerDiscountAmount);
     if (!finalizedPrice) {
       if (appliedDiscount?.discount_code_id) {
         await callServiceBooleanRpc(
@@ -830,11 +840,12 @@ Deno.serve(async (req) => {
       }
       return jsonResponse({ error: 'Rabatten är för stor för arbetskostnaden.' }, 400);
     }
-    const finalPrice = finalizedPrice.customerPrice;
+    let finalPrice = finalizedPrice.customerPrice;
     const managementToken = createRutFormToken();
     const bookingInsert = {
       ...(payload.capacityMode ? {window_groups:payload.windowGroups,capacity_mode:payload.capacityMode,capacity_second_date:payload.capacitySecondDate||null} : {}),
       ...(inquiryContext ? {inquiry_id: inquiryContext.id} : {}),
+      referral_token_input: referralTokenInput,
       customer_practical: customerPractical,
       customer_name: payload.name,
       email: payload.email,
@@ -899,7 +910,7 @@ Deno.serve(async (req) => {
     let bookingErrorText = '';
 
     for (let attempt = 0; attempt < 6; attempt += 1) {
-      bookingRes = await fetch(`${supabaseUrl}/rest/v1/bookings?select=id`, {
+      bookingRes = await fetch(`${supabaseUrl}/rest/v1/bookings?select=id,price,discount_amount,referral_reward_id,referral_discount_kind,labor_cost_before_rut,rut_deduction,price_before_rut`, {
         method: 'POST',
         headers: {
           apikey: serviceRoleKey,
@@ -954,6 +965,14 @@ Deno.serve(async (req) => {
     }
 
     const [savedBooking] = await bookingRes.json();
+    // The insert transaction locks and consumes at most one referral credit.
+    // Use its authoritative price for all mail, invoice and response fields.
+    if (savedBooking?.referral_reward_id) {
+      customerDiscountAmount = Number(savedBooking.discount_amount);
+      finalizedPrice = applyCustomerLaborDiscount(priceBreakdown, customerDiscountAmount)!;
+      finalPrice = finalizedPrice.customerPrice;
+      appliedDiscount = {discount_code_id: 0, normalized_code: savedBooking.referral_discount_kind === 'welcome' ? 'VAN200' : 'TIPS200', discount_type: 'fixed', discount_value: 200, discount_amount: customerDiscountAmount, final_price: finalPrice};
+    }
     const requiresEmailConfirmation = !invitationRecord;
 
     if (invitationRecord) {
@@ -1003,7 +1022,7 @@ Deno.serve(async (req) => {
     const safePriceDisplay = formatSek(finalPrice);
     const safeOriginalPriceDisplay = formatSek(originalPrice);
     const safeDiscountDisplay = appliedDiscount ? `-${formatSek(appliedDiscount.discount_amount)}` : '';
-    const safeDiscountCode = appliedDiscount ? escapeHtml(appliedDiscount.normalized_code) : '';
+    const safeDiscountCode = savedBooking?.referral_reward_id ? (savedBooking.referral_discount_kind === 'welcome' ? 'Välkomstrabatt' : 'Tipsrabatt') : appliedDiscount ? escapeHtml(appliedDiscount.normalized_code) : '';
     const logoUrl = `${siteUrl}/logga-fonsterputs-transparent.png`;
     const safeLogoUrl = escapeHtml(logoUrl);
     const safeContactEmail = escapeHtml(contactEmail);
@@ -1438,6 +1457,8 @@ Deno.serve(async (req) => {
       usesRut: priceBreakdown.usesRut,
       discountAmount: customerDiscountAmount,
       discountCode: appliedDiscount?.normalized_code || null,
+      referralRewardApplied: Boolean(savedBooking?.referral_reward_id),
+      referralDiscountKind: savedBooking?.referral_discount_kind || null,
       customerEmailSent,
       requiresEmailConfirmation,
       stripeCheckoutUrl: null,

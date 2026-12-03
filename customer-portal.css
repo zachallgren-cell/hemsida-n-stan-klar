@@ -117,3 +117,35 @@
   .manage-flow .form-row { grid-template-columns: 1fr; }
   .manage-flow #customerPhotoUpload .button { width: 100%; }
 }
+
+/* Personal referral link: share action and earned balance. */
+.manage-flow .referral-panel { margin-top: 20px; padding: 26px; background: #fff; }
+.manage-flow .referral-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: start; margin-bottom: 22px; }
+.manage-flow .referral-heading h2 { margin: 0 0 9px; font-size: 1.4rem; line-height: 1.25; letter-spacing: -.025em; }
+.manage-flow .referral-intro { max-width: 46ch; margin: 0; color: #5f7280; font-size: .95rem; line-height: 1.65; }
+.manage-flow .referral-benefit { display: grid; gap: 2px; min-width: 112px; padding: 14px 18px; border: 1px solid #d5e8f3; border-radius: 12px; background: #f0f8fc; color: #084f74; text-align: center; }
+.manage-flow .referral-benefit strong { font-size: 1.65rem; line-height: 1.2; letter-spacing: -.035em; white-space: nowrap; }
+.manage-flow .referral-benefit span { font-size: .875rem; }
+.manage-flow .referral-label { display: block; margin: 0 0 8px; font-size: .875rem; font-weight: 650; color: #173042; }
+.manage-flow .referral-link-row { display: flex; gap: 10px; align-items: stretch; }
+.manage-flow .referral-link-row input { flex: 1; width: 100%; padding: 12px 14px; background: #f8fafc; border: 1px solid #cbdde7; color: #38576a; font-size: .9rem; font-weight: 450; text-overflow: ellipsis; }
+.manage-flow .referral-copy { display: inline-flex; gap: 9px; align-items: center; justify-content: center; flex-shrink: 0; min-width: 166px; cursor: pointer; white-space: nowrap; }
+.manage-flow .referral-copy svg { flex-shrink: 0; }
+.manage-flow .referral-copy-status { margin: 8px 0 0; color: #28704b; font-size: .875rem; line-height: 1.5; }
+.manage-flow .referral-copy-status:empty { display: none; }
+.manage-flow .referral-wallet { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 18px 0; margin-top: 22px; border-top: 1px solid #e5edf1; border-bottom: 1px solid #e5edf1; }
+.manage-flow .referral-wallet-label { display: block; margin-bottom: 4px; color: #5f7280; font-size: .875rem; }
+.manage-flow #referralBalance { display: block; color: #173042; font-size: 1rem; line-height: 1.4; font-weight: 650; }
+.manage-flow #referralBalanceHint { max-width: 27ch; margin: 0; color: #5f7280; font-size: .875rem; line-height: 1.55; }
+.manage-flow .referral-rules { margin: 14px 0 0; color: #5f7280; font-size: .875rem; line-height: 1.6; }
+@media (max-width: 699px) {
+  .manage-flow .referral-panel { padding: 20px 18px; }
+  .manage-flow .referral-heading { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .manage-flow .referral-heading h2 { font-size: 1.3rem; }
+  .manage-flow .referral-benefit { display: flex; align-items: baseline; gap: 8px; justify-self: start; min-width: 0; padding: 9px 13px; }
+  .manage-flow .referral-benefit strong { font-size: 1.25rem; }
+  .manage-flow .referral-link-row { flex-direction: column; }
+  .manage-flow .referral-copy { width: 100%; }
+  .manage-flow .referral-wallet { flex-direction: column; align-items: start; gap: 9px; }
+  .manage-flow #referralBalanceHint { max-width: none; }
+}
