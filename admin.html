@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="admin-price-calculator.css?v=20260925">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kTM2x9iP4X+SKY5SjbS895lhSxU4HF3utuGDVi4/oCM='; connect-src 'self' https://xeyippgcoqfskcmqzazx.supabase.co wss://xeyippgcoqfskcmqzazx.supabase.co; img-src 'self' data: blob: https://xeyippgcoqfskcmqzazx.supabase.co; media-src 'self' https://xeyippgcoqfskcmqzazx.supabase.co; frame-src 'self' about: https://www.youtube-nocookie.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-M8SZwwUve9A7iAaJjJsXZrcSW0qa3nCmnpG7jQ1kW4g='; connect-src 'self' https://xeyippgcoqfskcmqzazx.supabase.co wss://xeyippgcoqfskcmqzazx.supabase.co; img-src 'self' data: blob: https://xeyippgcoqfskcmqzazx.supabase.co; media-src 'self' https://xeyippgcoqfskcmqzazx.supabase.co; frame-src 'self' about: https://www.youtube-nocookie.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
   <link rel="shortcut icon" href="/favicon-48.png" />
@@ -883,6 +883,7 @@
   <link rel="stylesheet" href="marketing.css?v=20261102">
   <link rel="stylesheet" href="admin-inquiries.css?v=20261121">
   <link rel="stylesheet" href="capacity.css?v=20261122">
+  <link rel="stylesheet" href="adm08.css">
 </head>
 <body>
   <a class="admin-skip-link" href="#main-content">Hoppa till admininnehållet</a>
@@ -897,6 +898,7 @@
           <div class="admin-nav-group" role="group" aria-labelledby="adminNavGroup0">
             <p class="admin-nav-label" id="adminNavGroup0">Arbetsdag</p>
             <button type="button" class="admin-tab is-active" data-admin-view="overview"><span aria-hidden="true">⌂</span>Översikt</button>
+            <button type="button" class="admin-tab" data-admin-view="goals"><span aria-hidden="true">◎</span>Mål</button>
             <button type="button" class="admin-tab" data-admin-view="bookings"><span aria-hidden="true">≡</span>Bokningar</button>
             <button type="button" class="admin-tab" data-admin-view="calendar"><span aria-hidden="true">▦</span>Kalender</button>
             <button type="button" class="admin-tab" data-admin-view="workforce"><span aria-hidden="true">◫</span>Bemanning</button>
@@ -915,6 +917,7 @@
           <div class="admin-nav-group" role="group" aria-labelledby="adminNavGroup2">
             <p class="admin-nav-label" id="adminNavGroup2">Team och kunskap</p>
             <button type="button" class="admin-tab" data-admin-view="staff"><span aria-hidden="true">♙</span>Personal</button>
+            <button type="button" class="admin-tab" data-admin-view="time"><span aria-hidden="true">◷</span>Tidrapportering</button>
             <button type="button" class="admin-tab" data-admin-view="applications"><span aria-hidden="true">♙</span>Ansökningar</button>
             <button type="button" class="admin-tab" data-admin-view="checklists"><span aria-hidden="true">☑</span>Checklistor</button>
             <button type="button" class="admin-tab" data-admin-view="handbook"><span aria-hidden="true">▤</span>Bergahandboken</button>
@@ -1055,8 +1058,11 @@
         <section class="surface settings-section"><div class="section-heading-row"><div><h2>Personalpass</h2><p>Se bemanning, provisionspott och öppna platser.</p></div></div><div id="adminStaffPlanning"></div><div class="workforce-list" id="staffJobsList"><div class="empty-state">Hämtar pass…</div></div></section>
       </section>
 
+      <section class="admin-view hidden" id="timePanel"><header class="view-heading"><h1>Tidrapportering</h1></header><div class="surface" id="timeRoot"></div></section>
+      <section class="admin-view hidden" id="goalsPanel"><header class="view-heading"><h1>Mål</h1></header><div class="surface" id="goalsRoot"></div></section>
       <section class="admin-view hidden" id="staffPanel">
         <header class="view-heading"><div><p class="eyebrow">Team</p><h1>Personal</h1><p>Bjud in med personligt konto. Inaktivering stoppar åtkomsten till personalportalen direkt.</p></div><button type="button" class="button button-secondary" data-workforce-refresh>Uppdatera</button></header>
+        <button type="button" class="button button-secondary" data-open-view="time">Tidrapportering</button>
         <div class="workforce-intro-grid">
           <section class="surface"><div class="section-heading-row"><div><h2>Bjud in personal</h2><p>En personlig aktiveringslänk skickas via Supabase Auth.</p></div></div><form class="workforce-form" id="staffInviteForm" novalidate>
             <div class="workforce-form-grid"><label>Namn<input type="text" id="staffInviteName" maxlength="160" required></label><label>E-post<input type="email" id="staffInviteEmail" maxlength="254" required></label></div>
@@ -1498,7 +1504,11 @@
   <script src="marketing-admin.js?v=20261102"></script>
   <script src="admin-analytics.js?v=20260721"></script>
   <script src="work-order.js?v=20261026"></script>
-  <script src="staff-planning.js?v=20261128-adm07"></script>
+  <script src="staff-planning.js?v=20261229-adm08"></script>
+  <script src="vendor/fflate.min.js"></script>
+  <script src="vendor/jspdf.umd.min.js"></script>
+  <script src="adm08-export.js"></script>
+  <script src="adm08.js"></script>
   <script src="admin-workforce.js?v=20261128-adm07"></script>
   <script src="admin-price-calculator.js?v=20260925"></script>
   <script src="capacity-groups.js?v=20261122"></script>
@@ -1775,7 +1785,18 @@
     }
 
 
+    let disposeTime, timeView;
+    function setTimeView(view) {
+      if (timeView === view) return;
+      disposeTime?.();
+      timeView = view;
+      for (const key of ['time', 'goals']) {
+        document.getElementById(key + 'Panel').classList.toggle('hidden', key !== view);
+        if (key === view) disposeTime = window.BergaTime?.mount(document.getElementById(key + 'Root'), supabase, key === 'time' ? 'admin' : key);
+      }
+    }
     function renderAdminView() {
+      setTimeView(document.body.classList.contains('is-admin-ready') ? activeAdminView : '');
       handbookPanel.classList.toggle('hidden', activeAdminView !== 'handbook');
       handbookController.load(activeAdminView);
       document.getElementById('applicationsPanel').classList.toggle('hidden', activeAdminView !== 'applications');
@@ -4221,6 +4242,7 @@
       logoutButton.classList.toggle('hidden', !isLoggedIn);
       document.body.classList.toggle('is-admin-ready', isMfaVerified && !mustSetPassword);
       workspaceToolbar.classList.toggle('hidden', !isMfaVerified || mustSetPassword);
+      if (!isMfaVerified || mustSetPassword) setTimeView('');
       workforceController?.setAuthorized(isMfaVerified && !mustSetPassword);
       applicationsController?.setAuthorized(isMfaVerified && !mustSetPassword);
       inquiriesController.setAuthorized(isMfaVerified && !mustSetPassword);

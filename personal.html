@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="personal.css?v=20261128b">
   <link rel="stylesheet" href="work-order.css?v=20261026">
   <link rel="stylesheet" href="staff-planning.css?v=20261128">
+  <link rel="stylesheet" href="adm08.css">
 </head>
 <body>
   <header class="staff-header">
@@ -55,6 +56,7 @@
         <button type="button" class="secondary-button" id="staffRefresh">Uppdatera</button>
       </div>
 
+      <section id="myTime"></section>
       <nav class="staff-tabs" aria-label="Personalvyer">
         <button type="button" class="is-active" aria-current="true" data-staff-view="mine">Mina pass</button>
         <button type="button" data-staff-view="availability">Min tillgänglighet</button>
@@ -75,7 +77,7 @@
         <section class="staff-summary" aria-label="Min sammanfattning">
         <article><span>Kommande pass</span><strong id="staffUpcomingCount">0</strong></article>
         <article><span>Intjänad provision</span><strong id="staffEarnedCommission">0 kr</strong></article>
-        <article><span>Arbetad tid</span><strong id="staffWorkedTime">0 tim</strong></article>
+        <article><span>Äldre jobbtid</span><strong id="staffWorkedTime">0 tim</strong></article>
       </section>
         <p><a href="handbok.html">Bergahandboken</a></p>
       </details>
@@ -92,7 +94,8 @@
 
   <script src="vendor/supabase-js-2.110.1.umd.min.js" integrity="sha384-baNpjjkY1KK3WRj5l8Fkp2P/pd/wQ4dXsejAvxqNeBEugKB7WLjHXreLejokZekT" crossorigin="anonymous"></script>
   <script src="work-order.js?v=20261026"></script>
-  <script src="staff-planning.js?v=20261128-duration"></script>
-  <script src="personal.js?v=20261128-duration" defer></script>
+  <script src="staff-planning.js?v=20261229-adm08"></script>
+  <script src="adm08.js"></script>
+  <script src="personal.js?v=20261229-adm08" defer></script>
 </body>
 </html>

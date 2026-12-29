@@ -59,6 +59,8 @@
         if (!active || current !== generation) return;
         // A mismatched server role must never expose planner controls to a worker.
         if (planner && !result.planner) throw new Error('Planerarbehörighet krävs.');
+        // Clock reminders are resolved independently of pass acknowledgements in Min arbetstid.
+        result.notifications = result.notifications.filter(n => !n.kind.startsWith('clock_'));
         data = result; render(); onData(result);
       } catch(error) { if (active && current === generation) message.textContent = ['PGRST202', '42883'].includes(error.code) ? 'Planeringskalendern blir tillgänglig när databasen har uppdaterats.' : error.message || 'Schemat kunde inte hämtas.'; }
     }

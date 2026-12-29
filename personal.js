@@ -23,6 +23,7 @@
   let activeView = 'mine';
   let planningData = null;
   let activeJobId = '';
+  let disposeTime, disposeWatch;
   let timerInterval = 0;
 
   function escapeHtml(value) {
@@ -228,10 +229,10 @@
       <div class="job-hero"><strong>${escapeHtml(formatDateTime(start))}${detail.estimatedMinutes ? ' till ' + escapeHtml(stockholmDate(start) === stockholmDate(end) ? window.bergaStaffPlanning.localTime(end) : formatDateTime(end)) : ''}</strong><span>${escapeHtml(detail.serviceLabel)} · ${escapeHtml(detail.areaLabel || '')}</span>${detail.travelMinutes != null ? `<span>Ankomst ${escapeHtml(formatDateTime(detail.scheduledStart))} · På plats ${detail.estimatedMinutes} min · Resa ${detail.travelMinutes} min</span>` : ''}</div>
       ${assigned ? `<section class="job-section"><strong>${detail.assignmentId ? window.bergaStaffPlanning.label({status: detail.assignmentStatus, confirmed_at: detail.confirmedAt}) : 'Tilldelat'}</strong>${detail.assignmentId && !detail.confirmedAt && !completed && detail.status !== 'cancelled' ? `<button type="button" class="primary-button" data-job-action="confirm" data-assignment-id="${escapeHtml(detail.assignmentId)}" data-version="${detail.scheduleVersion}">Bekräfta pass</button>` : ''}<p>Vid sjukdom eller annat viktigt förhinder: kontakta Martin direkt.</p></section><section class="job-section" data-staff-work-order></section>` : ''}
       <div class="job-commission"><span>${assigned ? 'Din preliminära provision' : 'Beräknad provision vid full bemanning'}</span><strong>${escapeHtml(formatMoney(detail.commission?.amount_ore ?? detail.estimatedCommissionOre))}</strong></div>
-      ${assigned && !completed ? `<section class="job-section"><h3>Arbetstid</h3><div class="timer-card"><span>Registrerad tid</span><strong class="timer-value" id="staffTimerValue">0:00</strong><div class="timer-actions">
-        ${timerOnThisJob ? '<button type="button" class="primary-button" data-job-action="pause">Pausa</button>' : `<button type="button" class="primary-button" data-job-action="start" ${timerOnOtherJob ? 'disabled' : ''}>${Number(detail.workedSeconds) > 0 ? 'Fortsätt tid' : 'Starta tid'}</button>`}
+      ${assigned && !completed ? `<section class="job-section"><div id="jobWatch"></div>
+        ${timerOnThisJob ? '<div>Äldre jobbtid <strong id="staffTimerValue"></strong><button type="button" class="primary-button" data-job-action="pause">Pausa</button></div>' : ''}
         <button type="button" class="secondary-button" data-job-action="complete">Slutför jobb</button>
-      </div>${timerOnOtherJob ? '<p>Du har en aktiv timer på ett annat jobb.</p>' : ''}</div></section>` : ''}
+      ${timerOnOtherJob ? '<p>Du har en aktiv timer på ett annat jobb.</p>' : ''}</section>` : ''}
       ${assigned ? `<section class="job-section"><h3>Checklista</h3>${checklistMarkup(detail.checklist, !completed)}</section>` : ''}
       <section class="job-section"><div class="job-actions">
         ${!assigned && ['open', 'in_progress'].includes(detail.status) ? '<button type="button" class="primary-button" data-job-action="claim">Paxa passet</button>' : ''}
@@ -242,6 +243,8 @@
       const section=jobDetail.querySelector('[data-staff-work-order]');
       void window.bergaWorkOrder.mount({element:section,client,jobId:detail.id,endpoint:SUPABASE_URL+'/functions/v1/work-order-photos',anonKey:SUPABASE_ANON_KEY});
     }
+    disposeWatch?.();
+    disposeWatch = window.BergaTime?.mount(byId('jobWatch'), client, 'watch', detail.id);
     updateLiveTimer(detail);
   }
 
@@ -291,6 +294,8 @@
     }
     if (profile.status !== 'active') throw new Error('Ditt personalkonto är inaktiverat. Kontakta admin.');
     byId('staffGreeting').textContent = `Hej ${profile.displayName.split(/\s+/)[0]}!`;
+    disposeTime?.();
+    disposeTime = window.BergaTime?.mount(byId('myTime'), client, 'personal');
     app.hidden = false;
     logoutButton.hidden = false;
     await loadJobs();
@@ -315,6 +320,7 @@
     if (!session) { planning?.clear(); planning = null; planningData = null; byId('staffNotices').replaceChildren(); }
     loginPanel.hidden = Boolean(session);
     passwordPanel.hidden = !session || !needsPasswordSetup;
+    disposeTime?.(); disposeWatch?.();
     app.hidden = true;
     logoutButton.hidden = !session;
     if (!session || needsPasswordSetup) return;
@@ -391,7 +397,7 @@
     if (card) void openJob(card.dataset.jobId);
   });
   byId('staffJobClose').addEventListener('click', closeJobDialog);
-  jobDialog.addEventListener('close', () => { window.clearInterval(timerInterval); activeJobId = ''; document.body.classList.remove('staff-dialog-open'); });
+  jobDialog.addEventListener('close', () => { disposeWatch?.(); window.clearInterval(timerInterval); activeJobId = ''; document.body.classList.remove('staff-dialog-open'); });
   jobDetail.addEventListener('click', (event) => {
     const button = event.target.closest('[data-job-action]');
     if (button) void runJobAction(button.dataset.jobAction, button);
